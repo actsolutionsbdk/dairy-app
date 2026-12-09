@@ -16,6 +16,8 @@ Web app + Android app for a dairy farm with a milk collection centre.
 
 ## Put it on your server
 
+**Windows server: follow [WINDOWS-SETUP.md](WINDOWS-SETUP.md)** (one-click setup, auto-start, nightly backup).
+
 ### Option A — with Docker (easiest)
 1. Install Docker on the server.
 2. Copy this folder to the server.
