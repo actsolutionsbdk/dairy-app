@@ -1,29 +1,75 @@
-import pg from 'pg';
+import mysql from 'mysql2/promise';
 import fs from 'node:fs';
 import bcrypt from 'bcryptjs';
 
-// Return NUMERIC as JS numbers and DATE as 'YYYY-MM-DD' strings.
-pg.types.setTypeParser(1700, (v) => (v === null ? null : parseFloat(v)));
-pg.types.setTypeParser(1082, (v) => v);
+// Connection: DATABASE_URL=mysql://user:password@host:3306/dbname
+const url = new URL(process.env.DATABASE_URL || 'mysql://dairy:dairy@localhost:3306/dairy');
 
-export const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL || 'postgres://dairy:dairy@localhost:5432/dairy',
+export const pool = mysql.createPool({
+  host: url.hostname,
+  port: +url.port || 3306,
+  user: decodeURIComponent(url.username),
+  password: decodeURIComponent(url.password),
+  database: url.pathname.slice(1),
+  connectionLimit: 10,
+  // MySQL 8's default login method needs this when not using TLS; safe on the same PC.
+  allowPublicKeyRetrieval: ['localhost', '127.0.0.1', '::1'].includes(url.hostname) || process.env.MYSQL_ALLOW_PUBLIC_KEY === '1',
+  multipleStatements: true,
+  dateStrings: ['DATE'], // DATE columns as 'YYYY-MM-DD'
+  decimalNumbers: true, // DECIMAL as JS numbers
+  timezone: 'Z',
+  typeCast(field, next) {
+    if (field.type === 'TINY' && field.length === 1) {
+      const v = field.string();
+      return v === null ? null : v === '1';
+    }
+    if (field.type === 'NEWDECIMAL') {
+      const v = field.string();
+      return v === null ? null : Number(v);
+    }
+    return next();
+  },
 });
 
-export const q = (text, params) => pool.query(text, params);
+// Error codes used by the routes (kept from the original Postgres version).
+const ERR = { 1062: '23505', 1451: '23503', 1452: '23503', 3819: '23514', 1292: '22P02', 1366: '22P02', 1264: '22P02', 1048: '22P02' };
+
+// Queries are written with $1, $2 placeholders (a number may repeat); convert to MySQL's ?.
+function convert(text, params = []) {
+  const values = [];
+  const sql = text.replace(/\$(\d+)/g, (_, n) => {
+    values.push(params[+n - 1]);
+    return '?';
+  });
+  return [sql, values.map((v) => (typeof v === 'boolean' ? (v ? 1 : 0) : v))];
+}
+
+async function run(conn, text, params) {
+  const [sql, values] = convert(text, params);
+  try {
+    const [res] = await conn.query(sql, values);
+    if (Array.isArray(res)) return { rows: res, rowCount: res.length };
+    return { rows: [], rowCount: res.affectedRows, insertId: res.insertId };
+  } catch (e) {
+    if (ERR[e.errno]) e.code = ERR[e.errno];
+    throw e;
+  }
+}
+
+export const q = (text, params) => run(pool, text, params);
 
 export async function tx(fn) {
-  const client = await pool.connect();
+  const conn = await pool.getConnection();
   try {
-    await client.query('BEGIN');
-    const r = await fn(client);
-    await client.query('COMMIT');
+    await conn.beginTransaction();
+    const r = await fn({ query: (t, p) => run(conn, t, p) });
+    await conn.commit();
     return r;
   } catch (e) {
-    await client.query('ROLLBACK');
+    await conn.rollback();
     throw e;
   } finally {
-    client.release();
+    conn.release();
   }
 }
 
@@ -38,16 +84,14 @@ export const DEFAULT_SETTINGS = {
 
 export async function migrate() {
   const sql = fs.readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
-  await q(sql);
+  await pool.query(sql);
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
-    await q('INSERT INTO settings(key, value) VALUES ($1, $2) ON CONFLICT DO NOTHING', [k, JSON.stringify(v)]);
+    await q('INSERT IGNORE INTO settings(`key`, value) VALUES ($1, $2)', [k, JSON.stringify(v)]);
   }
-  const { rows } = await q('SELECT count(*)::int AS n FROM users');
+  const { rows } = await q('SELECT count(*) AS n FROM users');
   if (rows[0].n === 0) {
     const pw = process.env.ADMIN_PASSWORD || 'admin123';
-    await q("INSERT INTO users(name, username, password_hash, role) VALUES ('Owner', 'admin', $1, 'owner')", [
-      bcrypt.hashSync(pw, 10),
-    ]);
+    await q("INSERT INTO users(name, username, password_hash, role) VALUES ('Owner', 'admin', $1, 'owner')", [bcrypt.hashSync(pw, 10)]);
     console.log('Created owner login: admin /', process.env.ADMIN_PASSWORD ? '(ADMIN_PASSWORD)' : 'admin123 — change it!');
   }
 }

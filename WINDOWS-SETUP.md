@@ -2,11 +2,9 @@
 
 Takes about 20 minutes. You need internet during setup.
 
-## 1. Install two free programs
-1. **Node.js** (LTS version): https://nodejs.org → download the Windows installer → Next, Next, Finish (keep all defaults).
-2. **PostgreSQL 16 or 17** (the database): https://www.postgresql.org/download/windows/ → "Download the installer".
-   - When it asks for a **password** for the `postgres` user, choose one and **write it down**.
-   - Keep port **5432**. Skip "Stack Builder" at the end.
+## 1. What you need
+1. **MySQL 8** — you already have it. Keep your MySQL **root password** ready. The app makes its own database called `dairy`; your other databases are not touched.
+2. **Node.js** (LTS version, free): https://nodejs.org → download the Windows installer → Next, Next, Finish (keep all defaults).
 
 ## 2. Get the app
 1. Open https://github.com/actsolutionsbdk/dairy-app → green **Code** button → **Download ZIP**.
@@ -15,7 +13,7 @@ Takes about 20 minutes. You need internet during setup.
 ## 3. Run setup
 1. Open `C:\DairyCentre\windows`.
 2. Right-click **1-setup.bat** → **Run as administrator**.
-3. It asks for the PostgreSQL password (from step 1) and a new password for the app's **admin** login.
+3. It asks for your MySQL port (just press Enter for 3306), the MySQL root password, and a new password for the app's **admin** login.
 4. Wait until it says **Done**.
 
 The app now runs in the background and starts by itself whenever the PC starts.
@@ -42,6 +40,6 @@ The app now runs in the background and starts by itself whenever the PC starts.
 | `backup.bat` | Makes a backup now (also runs automatically every night at 11 PM) |
 | `update.bat` | After I send a new version: unzip it over the old folder, then run this as administrator |
 
-**Backups** are saved in `C:\DairyCentre\backups`. Copy this folder to a pen drive or Google Drive every week. Copies older than 60 days are deleted automatically.
+**Backups** are saved in `C:\DairyCentre\backups` as `.sql` files. Copy this folder to a pen drive or Google Drive every week. Copies older than 60 days are deleted automatically.
 
 **Problems?** Look at `C:\DairyCentre\server.log`, or run `start.bat` to see the error on screen, and send me a photo of it.

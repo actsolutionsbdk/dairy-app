@@ -17,17 +17,17 @@ function sendCsv(res, name, rows) {
 reports.get('/reports/dashboard', async (req, res) => {
   const d = req.query.date || today();
   const [shifts, month, feed, due, farmers] = await Promise.all([
-    q(`SELECT shift, milk_type, count(*)::int AS entries, sum(qty) AS qty, sum(amount) AS amount,
+    q(`SELECT shift, milk_type, count(*) AS entries, sum(qty) AS qty, sum(amount) AS amount,
          round(sum(qty*fat)/NULLIF(sum(qty),0),2) AS avg_fat, round(sum(qty*snf)/NULLIF(sum(qty),0),2) AS avg_snf
        FROM collections WHERE date=$1 GROUP BY 1,2 ORDER BY 1 DESC,2`, [d]),
     q(`SELECT date, sum(qty) AS qty, sum(amount) AS amount FROM collections
-       WHERE date > $1::date - 30 AND date <= $1 GROUP BY 1 ORDER BY 1`, [d]),
+       WHERE date > CAST($1 AS DATE) - INTERVAL 30 DAY AND date <= $1 GROUP BY 1 ORDER BY 1`, [d]),
     q(`SELECT i.name, i.unit, COALESCE((SELECT sum(qty) FROM feed_purchases p WHERE p.item_id=i.id),0)
          - COALESCE((SELECT sum(qty) FROM feed_issues s WHERE s.item_id=i.id),0) AS stock FROM feed_items i WHERE active ORDER BY 1`),
-    q(`SELECT count(*)::int AS n FROM cattle_events e JOIN cattle c ON c.id=e.cattle_id
-       WHERE next_due <= current_date + 7 AND next_due >= current_date - 30 AND c.status NOT IN ('sold','dead')`),
-    q(`SELECT count(*)::int AS active,
-         (SELECT count(DISTINCT farmer_id)::int FROM collections WHERE date=$1) AS supplied_today FROM farmers WHERE active`, [d]),
+    q(`SELECT count(*) AS n FROM cattle_events e JOIN cattle c ON c.id=e.cattle_id
+       WHERE next_due <= CURDATE() + INTERVAL 7 DAY AND next_due >= CURDATE() - INTERVAL 30 DAY AND c.status NOT IN ('sold','dead')`),
+    q(`SELECT count(*) AS active,
+         (SELECT count(DISTINCT farmer_id) FROM collections WHERE date=$1) AS supplied_today FROM farmers WHERE active`, [d]),
   ]);
   res.json({ date: d, shifts: shifts.rows, last30: month.rows, feed: feed.rows, reminders_due: due.rows[0].n, farmers: farmers.rows[0] });
 });
@@ -76,8 +76,8 @@ reports.get('/reports/summary', ownerOnly, async (req, res) => {
     one('SELECT COALESCE(sum(cost),0) AS amount FROM feed_purchases WHERE date BETWEEN $1 AND $2'),
     one('SELECT COALESCE(sum(amount),0) AS amount FROM expenses WHERE date BETWEEN $1 AND $2'),
     one('SELECT COALESCE(sum(cost),0) AS amount FROM cattle_events WHERE date BETWEEN $1 AND $2'),
-    q(`SELECT d.date, COALESCE(c.qty,0) AS collected_qty, COALESCE(s.qty,0) AS sold_qty FROM
-         (SELECT generate_series($1::date, $2::date, '1 day')::date AS date) d
+    q(`WITH RECURSIVE days(date) AS (SELECT CAST($1 AS DATE) UNION ALL SELECT date + INTERVAL 1 DAY FROM days WHERE date < $2)
+       SELECT DATE_FORMAT(d.date, '%Y-%m-%d') AS date, COALESCE(c.qty,0) AS collected_qty, COALESCE(s.qty,0) AS sold_qty FROM days d
          LEFT JOIN (SELECT date, sum(qty) qty FROM collections GROUP BY 1) c ON c.date=d.date
          LEFT JOIN (SELECT date, sum(qty) qty FROM sales GROUP BY 1) s ON s.date=d.date ORDER BY 1`, p),
     q('SELECT category, sum(amount) AS amount FROM expenses WHERE date BETWEEN $1 AND $2 GROUP BY 1 ORDER BY 2 DESC', p),

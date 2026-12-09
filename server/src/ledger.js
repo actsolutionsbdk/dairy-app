@@ -35,15 +35,15 @@ export async function statement(farmerId, from, to) {
   const { rows } = await q(
     `SELECT * FROM (
        SELECT date, created_at, 'milk' AS kind,
-              (CASE shift WHEN 'M' THEN 'Morning' ELSE 'Evening' END) || ' ' || milk_type || ' ' || qty || ' L, fat ' || fat || ', SNF ' || snf || ' @ ' || rate AS details,
-              qty, amount AS credit, 0::numeric AS debit FROM collections WHERE farmer_id=$1 AND date BETWEEN $2 AND $3
+              CONCAT(CASE shift WHEN 'M' THEN 'Morning' ELSE 'Evening' END, ' ', milk_type, ' ', qty*1e0, ' L, fat ', fat*1e0, ', SNF ', snf*1e0, ' @ ', rate*1e0) AS details,
+              qty, amount AS credit, 0 AS debit FROM collections WHERE farmer_id=$1 AND date BETWEEN $2 AND $3
        UNION ALL
-       SELECT fi.date, fi.created_at, 'feed', i.name || ' ' || fi.qty || ' ' || i.unit || ' @ ' || fi.rate, fi.qty, 0, fi.amount
+       SELECT fi.date, fi.created_at, 'feed', CONCAT(i.name, ' ', fi.qty*1e0, ' ', i.unit, ' @ ', fi.rate*1e0), fi.qty, 0, fi.amount
          FROM feed_issues fi JOIN feed_items i ON i.id=fi.item_id WHERE fi.farmer_id=$1 AND fi.date BETWEEN $2 AND $3
        UNION ALL
        SELECT date, created_at, 'advance', COALESCE(note,'Advance'), NULL, 0, amount FROM advances WHERE farmer_id=$1 AND date BETWEEN $2 AND $3
        UNION ALL
-       SELECT date, created_at, 'payment', mode || COALESCE(' ' || reference,''), NULL, 0, amount FROM payments WHERE farmer_id=$1 AND date BETWEEN $2 AND $3
+       SELECT date, created_at, 'payment', CONCAT(mode, COALESCE(CONCAT(' ', reference),'')), NULL, 0, amount FROM payments WHERE farmer_id=$1 AND date BETWEEN $2 AND $3
      ) t ORDER BY date, created_at`,
     [farmerId, from, to]
   );
@@ -59,15 +59,15 @@ export async function makeBill(db, farmerId, from, to) {
   const opening = await balanceAsOf(farmerId, dayBefore(from), db);
   const t = await totals(farmerId, from, to, db);
   const closing = round2(opening + t.milk_amount - t.feed_amount - t.advance_amount - t.paid);
-  const { rows } = await db.query(
+  await db.query(
     `INSERT INTO bills(farmer_id, period_from, period_to, milk_qty, milk_amount, feed_amount, advance_amount, paid_in_period, opening_balance, closing_balance)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-     ON CONFLICT (farmer_id, period_from, period_to) DO UPDATE SET
-       milk_qty=EXCLUDED.milk_qty, milk_amount=EXCLUDED.milk_amount, feed_amount=EXCLUDED.feed_amount,
-       advance_amount=EXCLUDED.advance_amount, paid_in_period=EXCLUDED.paid_in_period,
-       opening_balance=EXCLUDED.opening_balance, closing_balance=EXCLUDED.closing_balance, created_at=now()
-     RETURNING *`,
+     ON DUPLICATE KEY UPDATE
+       milk_qty=VALUES(milk_qty), milk_amount=VALUES(milk_amount), feed_amount=VALUES(feed_amount),
+       advance_amount=VALUES(advance_amount), paid_in_period=VALUES(paid_in_period),
+       opening_balance=VALUES(opening_balance), closing_balance=VALUES(closing_balance), created_at=now()`,
     [farmerId, from, to, t.milk_qty, t.milk_amount, t.feed_amount, t.advance_amount, t.paid, opening, closing]
   );
+  const { rows } = await db.query('SELECT * FROM bills WHERE farmer_id=$1 AND period_from=$2 AND period_to=$3', [farmerId, from, to]);
   return rows[0];
 }

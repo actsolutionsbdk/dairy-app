@@ -11,7 +11,7 @@ const CHART_FIELDS = ['name', 'milk_type', 'effective_from', 'method', 'fat_rate
 
 milk.get('/rate-charts', async (req, res) => {
   const { rows } = await q(
-    'SELECT c.*, (SELECT count(*)::int FROM rate_chart_entries e WHERE e.chart_id=c.id) AS entry_count FROM rate_charts c ORDER BY milk_type, effective_from DESC'
+    'SELECT c.*, (SELECT count(*) FROM rate_chart_entries e WHERE e.chart_id=c.id) AS entry_count FROM rate_charts c ORDER BY milk_type, effective_from DESC'
   );
   res.json(rows);
 });
@@ -28,7 +28,7 @@ async function saveEntries(db, chartId, entries) {
   await db.query('DELETE FROM rate_chart_entries WHERE chart_id=$1', [chartId]);
   for (const e of entries) {
     if (e.fat === '' || e.snf === '' || e.rate === '' || e.rate == null) continue;
-    await db.query('INSERT INTO rate_chart_entries(chart_id, fat, snf, rate) VALUES ($1,$2,$3,$4) ON CONFLICT (chart_id,fat,snf) DO UPDATE SET rate=EXCLUDED.rate', [
+    await db.query('INSERT INTO rate_chart_entries(chart_id, fat, snf, rate) VALUES ($1,$2,$3,$4) ON DUPLICATE KEY UPDATE rate=VALUES(rate)', [
       chartId, e.fat, e.snf, e.rate,
     ]);
   }

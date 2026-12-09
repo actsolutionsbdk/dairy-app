@@ -109,7 +109,7 @@ money.get('/bills', async (req, res) => {
 });
 
 money.get('/bill-periods', async (req, res) => {
-  const { rows } = await q('SELECT period_from, period_to, count(*)::int AS farmers, sum(closing_balance) AS total FROM bills GROUP BY 1,2 ORDER BY 2 DESC LIMIT 100');
+  const { rows } = await q('SELECT period_from, period_to, count(*) AS farmers, sum(closing_balance) AS total FROM bills GROUP BY 1,2 ORDER BY 2 DESC LIMIT 100');
   res.json(rows);
 });
 

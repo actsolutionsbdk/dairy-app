@@ -11,20 +11,22 @@ export function pick(body, fields) {
 export async function insert(table, data, db = { query: q }) {
   const keys = Object.keys(data);
   if (!keys.length) throw new HttpError(400, 'Nothing to save');
-  const { rows } = await db.query(
-    `INSERT INTO ${table}(${keys.join(',')}) VALUES (${keys.map((_, i) => '$' + (i + 1)).join(',')}) RETURNING *`,
+  const r = await db.query(
+    `INSERT INTO ${table}(${keys.join(',')}) VALUES (${keys.map((_, i) => '$' + (i + 1)).join(',')})`,
     Object.values(data)
   );
+  const { rows } = await db.query(`SELECT * FROM ${table} WHERE id=$1`, [r.insertId]);
   return rows[0];
 }
 
 export async function update(table, id, data, db = { query: q }) {
   const keys = Object.keys(data);
   if (!keys.length) throw new HttpError(400, 'Nothing to save');
-  const { rows } = await db.query(
-    `UPDATE ${table} SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(',')} WHERE id=$${keys.length + 1} RETURNING *`,
+  await db.query(
+    `UPDATE ${table} SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(',')} WHERE id=$${keys.length + 1}`,
     [...Object.values(data), id]
   );
+  const { rows } = await db.query(`SELECT * FROM ${table} WHERE id=$1`, [id]);
   if (!rows[0]) throw new HttpError(404, 'Not found');
   return rows[0];
 }

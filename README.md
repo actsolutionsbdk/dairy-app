@@ -26,16 +26,16 @@ Web app + Android app for a dairy farm with a milk collection centre.
 5. Open `http://<server-ip>:8080` and log in as **admin** with your `ADMIN_PASSWORD`. Change it under Settings.
 
 ### Option B — without Docker
-1. Install Node.js 22 and PostgreSQL 16.
-2. Create a database: `CREATE USER dairy WITH PASSWORD '...'; CREATE DATABASE dairy OWNER dairy;`
+1. Install Node.js 22 and MySQL 8.
+2. Create a database: `CREATE DATABASE dairy CHARACTER SET utf8mb4; CREATE USER 'dairy'@'localhost' IDENTIFIED BY '...'; GRANT ALL ON dairy.* TO 'dairy'@'localhost';`
 3. Build the website: `cd web && npm ci && npx vite build`
 4. Start the server: `cd ../server && npm ci --omit=dev`, then
-   `DATABASE_URL=postgres://dairy:PASSWORD@localhost:5432/dairy JWT_SECRET=some-long-secret ADMIN_PASSWORD=yourpass npm start`
+   `DATABASE_URL=mysql://dairy:PASSWORD@localhost:3306/dairy JWT_SECRET=some-long-secret ADMIN_PASSWORD=yourpass npm start`
 5. Keep it running after restarts with `pm2` or a systemd service.
 
 To use it from outside the centre (phone on mobile data), open port 8080 on your router, or better, put it behind a domain with HTTPS (e.g. Caddy or Nginx).
 
-**Backups**: back up the database every day, e.g. `pg_dump dairy > backup-$(date +%F).sql` (Docker: `docker compose exec db pg_dump -U dairy dairy > backup.sql`).
+**Backups**: `cd server && node scripts/backup.js` saves a copy to `backups/` (needs `mysqldump`). Docker: `docker compose exec db mysqldump -u root -p dairy > backup.sql`.
 
 **Try with sample data** (on a fresh, empty database only): `cd server && npm run seed-demo`
 
@@ -46,7 +46,7 @@ To use it from outside the centre (phone on mobile data), open port 8080 on your
 - Printing slips works from the website on a PC; on the phone use the WhatsApp button.
 
 ## For developers
-- `server/` Node.js + Express + PostgreSQL. Tables are created automatically on start (`server/src/schema.sql`). Tests: `cd server && npm test` (needs a `dairy_test` database).
+- `server/` Node.js + Express + MySQL 8. Tables are created automatically on start (`server/src/schema.sql`). Tests: `cd server && npm test` (needs a `dairy_test` MySQL database the `dairy` user can use; wipes it).
 - `web/` React + Vite. Dev: run the server on 8080, then `cd web && npm run dev`.
 - `web/android/` Capacitor Android project (needs Node 24 for the Capacitor CLI).
 - Translations: `web/src/i18n.jsx`.

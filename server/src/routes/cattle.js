@@ -10,7 +10,7 @@ export const cattle = Router();
 cattle.get('/cattle', async (req, res) => {
   const { rows } = await q(`
     SELECT c.*,
-      (SELECT avg(qty) FROM cattle_events e WHERE e.cattle_id=c.id AND kind='yield' AND date > current_date - 7) AS avg_yield_7d,
+      (SELECT avg(qty) FROM cattle_events e WHERE e.cattle_id=c.id AND kind='yield' AND date > CURDATE() - INTERVAL 7 DAY) AS avg_yield_7d,
       (SELECT max(date) FROM cattle_events e WHERE e.cattle_id=c.id AND kind='insemination') AS last_insemination,
       (SELECT max(date) FROM cattle_events e WHERE e.cattle_id=c.id AND kind='calving') AS last_calving
     FROM cattle c ORDER BY (status IN ('sold','dead')), tag`);
@@ -21,8 +21,8 @@ cattle.get('/cattle/reminders', async (req, res) => {
   const days = +req.query.days || 14;
   const { rows } = await q(
     `SELECT e.*, c.tag, c.name AS cattle_name FROM cattle_events e JOIN cattle c ON c.id=e.cattle_id
-     WHERE e.next_due IS NOT NULL AND e.next_due <= current_date + $1::int AND c.status NOT IN ('sold','dead')
-       AND NOT EXISTS (SELECT 1 FROM cattle_events l WHERE l.cattle_id=e.cattle_id AND l.kind=e.kind AND l.date >= e.next_due - 3 AND l.id <> e.id AND l.date > e.date)
+     WHERE e.next_due IS NOT NULL AND e.next_due <= CURDATE() + INTERVAL $1 DAY AND c.status NOT IN ('sold','dead')
+       AND NOT EXISTS (SELECT 1 FROM cattle_events l WHERE l.cattle_id=e.cattle_id AND l.kind=e.kind AND l.date >= e.next_due - INTERVAL 3 DAY AND l.id <> e.id AND l.date > e.date)
      ORDER BY e.next_due`, [days]);
   res.json(rows);
 });

@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
-process.env.DATABASE_URL ||= 'postgres://dairy:dairy@localhost:5432/dairy_test';
+process.env.DATABASE_URL ||= 'mysql://dairy:dairy@localhost:3306/dairy_test';
 const { pool, migrate } = await import('../src/db.js');
 const { createApp } = await import('../src/app.js');
 const { rateFromChart } = await import('../src/rates.js');
@@ -17,7 +17,9 @@ const call = async (method, path, body, tk = token) => {
 };
 
 before(async () => {
-  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  const [tables] = await pool.query('SHOW TABLES');
+  const names = tables.map((t) => '`' + Object.values(t)[0] + '`');
+  if (names.length) await pool.query(`SET FOREIGN_KEY_CHECKS=0; DROP TABLE ${names.join(',')}; SET FOREIGN_KEY_CHECKS=1;`);
   await migrate();
   server = createApp().listen(0);
   base = `http://localhost:${server.address().port}/api`;

@@ -1,62 +1,69 @@
-// One-time setup on Windows: creates the database and the .env settings file.
+// One-time setup on Windows: creates the MySQL database + user and the .env settings file.
 // Run through windows\1-setup.bat (not directly).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import readline from 'node:readline';
-import pg from 'pg';
+import mysql from 'mysql2/promise';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const envPath = path.join(root, '.env');
-const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-const lines = rl[Symbol.asyncIterator]();
-const ask = async (q) => {
-  process.stdout.write(q);
-  const { value, done } = await lines.next();
-  if (done) { console.error('\nNo answer given.'); process.exit(1); }
-  return value;
-};
 
 if (fs.existsSync(envPath)) {
   console.log('Settings file .env already exists, so the database is already set up. Skipping.');
   process.exit(0);
 }
 
-// Find PostgreSQL's bin folder (for backups).
-let pgBin = '';
-const base = 'C:\\Program Files\\PostgreSQL';
-if (fs.existsSync(base)) {
-  const versions = fs.readdirSync(base).filter((v) => fs.existsSync(path.join(base, v, 'bin', 'pg_dump.exe'))).sort((a, b) => +b - +a);
-  if (versions[0]) pgBin = path.join(base, versions[0], 'bin');
+const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+const lines = rl[Symbol.asyncIterator]();
+const ask = async (q) => {
+  process.stdout.write(q);
+  const { value, done } = await lines.next();
+  if (done) { console.error('\nNo answer given.'); process.exit(1); }
+  return value.trim();
+};
+
+// Find MySQL's bin folder (for backups with mysqldump).
+let dbBin = '';
+for (const base of ['C:\\Program Files\\MySQL', 'C:\\Program Files (x86)\\MySQL']) {
+  if (!fs.existsSync(base)) continue;
+  const found = fs.readdirSync(base)
+    .map((d) => path.join(base, d, 'bin'))
+    .filter((b) => fs.existsSync(path.join(b, 'mysqldump.exe')))
+    .sort()
+    .reverse();
+  if (found[0]) { dbBin = found[0]; break; }
 }
 
-console.log('\nEnter the password you chose for the "postgres" user when installing PostgreSQL.');
-const superPw = (await ask('PostgreSQL password: ')).trim();
-let adminPw = (await ask('Choose a password for the app login "admin" (min 6 letters): ')).trim();
-while (adminPw.length < 6) adminPw = (await ask('Too short. Try again: ')).trim();
+console.log('\nThe app will make its own database called "dairy" in your MySQL. Your other databases are not touched.');
+const port = (await ask('MySQL port (press Enter for 3306): ')) || '3306';
+const rootUser = (await ask('MySQL admin user (press Enter for root): ')) || 'root';
+const rootPw = await ask(`Password of MySQL user "${rootUser}": `);
+let adminPw = await ask('Choose a password for the app login "admin" (min 6 letters): ');
+while (adminPw.length < 6) adminPw = await ask('Too short. Try again: ');
 rl.close();
 
-const dbPw = crypto.randomBytes(12).toString('hex');
-const client = new pg.Client({ host: 'localhost', port: 5432, user: 'postgres', password: superPw, database: 'postgres' });
+let conn;
 try {
-  await client.connect();
+  conn = await mysql.createConnection({ host: 'localhost', port: +port, user: rootUser, password: rootPw, allowPublicKeyRetrieval: true });
 } catch (e) {
-  console.error('\nCould not connect to PostgreSQL: ' + e.message + '\nCheck the password and that PostgreSQL is installed and running.');
+  console.error('\nCould not connect to MySQL: ' + e.message + '\nCheck the password and that the MySQL service is running.');
   process.exit(1);
 }
-const exists = await client.query("SELECT 1 FROM pg_roles WHERE rolname='dairy'");
-if (exists.rowCount) await client.query(`ALTER USER dairy WITH PASSWORD '${dbPw}'`);
-else await client.query(`CREATE USER dairy WITH PASSWORD '${dbPw}'`);
-const db = await client.query("SELECT 1 FROM pg_database WHERE datname='dairy'");
-if (!db.rowCount) await client.query('CREATE DATABASE dairy OWNER dairy');
-await client.end();
+const dbPw = crypto.randomBytes(12).toString('hex');
+await conn.query('CREATE DATABASE IF NOT EXISTS dairy CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+await conn.query("CREATE USER IF NOT EXISTS 'dairy'@'localhost' IDENTIFIED BY ?", [dbPw]);
+await conn.query("ALTER USER 'dairy'@'localhost' IDENTIFIED BY ?", [dbPw]);
+await conn.query("GRANT ALL PRIVILEGES ON dairy.* TO 'dairy'@'localhost'");
+await conn.end();
 
 fs.writeFileSync(envPath, [
-  `DATABASE_URL=postgres://dairy:${dbPw}@localhost:5432/dairy`,
+  `DATABASE_URL=mysql://dairy:${dbPw}@localhost:${port}/dairy`,
   `JWT_SECRET=${crypto.randomBytes(32).toString('hex')}`,
   `ADMIN_PASSWORD=${adminPw}`,
   'PORT=8080',
-  `PG_BIN=${pgBin}`,
+  `DB_BIN=${dbBin}`,
   '',
 ].join('\n'));
-console.log('\nDatabase ready and settings saved to .env');
+console.log('\nDatabase "dairy" ready and settings saved to .env');
+if (!dbBin) console.log('Note: mysqldump.exe was not found, so automatic backups need DB_BIN set in .env to MySQL\'s bin folder.');

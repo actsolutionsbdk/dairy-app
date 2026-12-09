@@ -19,13 +19,13 @@ export const core = Router();
 core.get('/me', (req, res) => res.json(req.user));
 
 core.get('/settings', async (req, res) => {
-  const { rows } = await q('SELECT key, value FROM settings');
-  res.json(Object.fromEntries(rows.map((r) => [r.key, r.value])));
+  const { rows } = await q('SELECT `key`, value FROM settings');
+  res.json(Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.value)])));
 });
 
 core.put('/settings', ownerOnly, async (req, res) => {
   for (const [k, v] of Object.entries(req.body || {})) {
-    await q('INSERT INTO settings(key,value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value', [k, JSON.stringify(v)]);
+    await q('INSERT INTO settings(`key`,value) VALUES ($1,$2) ON DUPLICATE KEY UPDATE value=VALUES(value)', [k, JSON.stringify(v)]);
   }
   res.json({ ok: true });
 });

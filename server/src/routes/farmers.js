@@ -12,7 +12,8 @@ farmers.get('/farmers', async (req, res) => {
   let where = 'TRUE';
   if (req.query.search) {
     params.push('%' + req.query.search + '%');
-    where += ` AND (name ILIKE $1 OR village ILIKE $1 OR phone ILIKE $1 OR code::text = '${Number(req.query.search) || -1}')`;
+    params.push(Number(req.query.search) || -1);
+    where += ' AND (name LIKE $1 OR village LIKE $1 OR phone LIKE $1 OR code = $2)';
   }
   if (req.query.active !== 'all') where += ' AND active';
   const { rows } = await q(`SELECT * FROM farmers WHERE ${where} ORDER BY code`, params);

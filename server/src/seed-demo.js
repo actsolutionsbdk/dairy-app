@@ -4,7 +4,7 @@ import { q, migrate, pool } from './db.js';
 import { computeRate, amountFor } from './rates.js';
 
 await migrate();
-const { rows: existing } = await q('SELECT count(*)::int n FROM farmers');
+const { rows: existing } = await q('SELECT count(*) AS n FROM farmers');
 if (existing[0].n > 0 && !process.argv.includes('--force')) {
   console.log('Database already has farmers; not adding demo data. Use --force to add anyway.');
   process.exit(0);
