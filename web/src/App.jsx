@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { getSession, setSession } from './api.js';
+import { useT, LANGS } from './i18n.jsx';
+import Login from './pages/Login.jsx';
+import Dashboard from './pages/Dashboard.jsx';
+import Collection from './pages/Collection.jsx';
+import Farmers from './pages/Farmers.jsx';
+import FarmerDetail from './pages/FarmerDetail.jsx';
+import RateCharts from './pages/RateCharts.jsx';
+import Feed from './pages/Feed.jsx';
+import Payments from './pages/Payments.jsx';
+import Cattle from './pages/Cattle.jsx';
+import CattleDetail from './pages/CattleDetail.jsx';
+import Sales from './pages/Sales.jsx';
+import Reports from './pages/Reports.jsx';
+import Settings from './pages/Settings.jsx';
+
+const NAV = [
+  ['/', 'Dashboard', '📊'],
+  ['/collection', 'Milk entry', '🥛'],
+  ['/farmers', 'Farmers', '👨‍🌾'],
+  ['/feed', 'Cattle feed', '🌾'],
+  ['/payments', 'Payments', '💰', 'owner'],
+  ['/cattle', 'My cattle', '🐄'],
+  ['/sales', 'Sales', '🚚', 'owner'],
+  ['/rates', 'Rate chart', '📋'],
+  ['/reports', 'Reports', '📈'],
+  ['/settings', 'Settings', '⚙️'],
+];
+
+export default function App() {
+  const [session, setS] = useState(getSession());
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { t, lang, setLang } = useT();
+  const nav = useNavigate();
+
+  if (!session) {
+    return (
+      <Routes>
+        <Route path="*" element={<Login onLogin={(s) => { setSession(s); setS(s); nav('/'); }} />} />
+      </Routes>
+    );
+  }
+  const isOwner = session.user.role === 'owner';
+  const logout = () => { setSession(null); setS(null); };
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu">☰</button>
+        <strong>🥛 {t('Dairy Centre')}</strong>
+        <span className="spacer" />
+        <select className="lang" value={lang} onChange={(e) => setLang(e.target.value)}>
+          {LANGS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+        <span className="user">{session.user.name}</span>
+        <button className="link" onClick={logout}>{t('Log out')}</button>
+      </header>
+      <nav className={'sidebar' + (menuOpen ? ' open' : '')} onClick={() => setMenuOpen(false)}>
+        {NAV.filter((n) => !n[3] || isOwner).map(([to, label, icon]) => (
+          <NavLink key={to} to={to} end={to === '/'}>
+            <span className="icon">{icon}</span> {t(label)}
+          </NavLink>
+        ))}
+      </nav>
+      <main className="content">
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/collection" element={<Collection isOwner={isOwner} />} />
+          <Route path="/farmers" element={<Farmers isOwner={isOwner} />} />
+          <Route path="/farmers/:id" element={<FarmerDetail isOwner={isOwner} />} />
+          <Route path="/feed" element={<Feed isOwner={isOwner} />} />
+          <Route path="/cattle" element={<Cattle />} />
+          <Route path="/cattle/:id" element={<CattleDetail />} />
+          <Route path="/rates" element={<RateCharts isOwner={isOwner} />} />
+          <Route path="/reports" element={<Reports isOwner={isOwner} />} />
+          <Route path="/settings" element={<Settings isOwner={isOwner} />} />
+          {isOwner && <Route path="/payments" element={<Payments />} />}
+          {isOwner && <Route path="/sales" element={<Sales />} />}
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}

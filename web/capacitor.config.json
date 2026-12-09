@@ -1,0 +1,7 @@
+{
+  "appId": "in.dairycentre.app",
+  "appName": "Dairy Centre",
+  "webDir": "dist",
+  "server": { "androidScheme": "http", "cleartext": true },
+  "android": { "allowMixedContent": true }
+}

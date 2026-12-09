@@ -1,0 +1,48 @@
+// UI text: English is the key; Hindi translations below. Add more languages the same way.
+import { createContext, useContext, useState } from 'react';
+
+const hi = {
+  Dashboard: 'डैशबोर्ड', 'Dairy Centre': 'डेयरी केंद्र', 'Milk entry': 'दूध एंट्री', Farmers: 'किसान', 'Rate chart': 'रेट चार्ट', 'Cattle feed': 'पशु आहार',
+  Payments: 'भुगतान', 'My cattle': 'मेरे पशु', Sales: 'दूध बिक्री', Expenses: 'खर्च', Reports: 'रिपोर्ट', Settings: 'सेटिंग्स',
+  'Log out': 'लॉग आउट', 'Log in': 'लॉग इन', Username: 'यूज़रनेम', Password: 'पासवर्ड', 'Server address': 'सर्वर पता',
+  Today: 'आज', Morning: 'सुबह', Evening: 'शाम', Date: 'तारीख', Shift: 'पारी', Code: 'कोड', Name: 'नाम', Village: 'गांव',
+  Phone: 'फ़ोन', 'Father name': 'पिता का नाम', 'Milk type': 'दूध का प्रकार', Cow: 'गाय', Buffalo: 'भैंस', Both: 'दोनों',
+  Litres: 'लीटर', Fat: 'फैट', SNF: 'एसएनएफ', Rate: 'रेट', Amount: 'रकम', Total: 'कुल', Save: 'सेव करें', Cancel: 'रद्द करें',
+  Edit: 'बदलें', Delete: 'हटाएं', Add: 'जोड़ें', Search: 'खोजें', Print: 'प्रिंट', 'Print slip': 'पर्ची प्रिंट करें',
+  'Farmer code': 'किसान कोड', 'Add farmer': 'किसान जोड़ें', Balance: 'बाकी', 'Bank account': 'बैंक खाता', IFSC: 'IFSC', UPI: 'UPI',
+  'Opening balance': 'शुरुआती बाकी', Active: 'सक्रिय', Statement: 'खाता विवरण', From: 'से', To: 'तक',
+  Advance: 'एडवांस', Payment: 'भुगतान', Feed: 'आहार', Milk: 'दूध', Credit: 'जमा', Debit: 'नाम', Details: 'विवरण',
+  'Feed items': 'आहार सामान', Stock: 'स्टॉक', 'Give feed to farmer': 'किसान को आहार दें', 'Feed purchase': 'आहार खरीद',
+  Quantity: 'मात्रा', Unit: 'इकाई', 'Sale price': 'बिक्री मूल्य', Cost: 'लागत', Supplier: 'सप्लायर', Note: 'नोट',
+  'Make bills': 'बिल बनाएं', Bills: 'बिल', 'Pay all': 'सबको भुगतान करें', Paid: 'भुगतान हुआ', 'Net payable': 'देय रकम',
+  'Payment cycle': 'भुगतान चक्र', days: 'दिन', Entries: 'एंट्री', 'Avg fat': 'औसत फैट', 'Avg SNF': 'औसत एसएनएफ',
+  'Milk collected': 'दूध इकट्ठा', 'Farmers supplied': 'किसानों ने दिया', 'Last 30 days': 'पिछले 30 दिन', 'Feed stock': 'आहार स्टॉक',
+  'Cattle reminders': 'पशु रिमाइंडर', Tag: 'टैग', Breed: 'नस्ल', Status: 'स्थिति', 'Add animal': 'पशु जोड़ें',
+  'Add event': 'घटना जोड़ें', 'Next due': 'अगली तारीख', 'Daily yield': 'रोज़ का दूध', Buyer: 'खरीदार', Received: 'प्राप्त',
+  Category: 'श्रेणी', Profit: 'मुनाफ़ा', Users: 'यूज़र', Role: 'भूमिका', Owner: 'मालिक', Staff: 'स्टाफ',
+  'Centre name': 'केंद्र का नाम', Address: 'पता', Language: 'भाषा', 'Saved': 'सेव हो गया', Download: 'डाउनलोड',
+  'Download Excel (CSV)': 'एक्सेल (CSV) डाउनलोड', 'Farmer-wise': 'किसान अनुसार', 'Daily sheet': 'रोज़ की शीट',
+  'Profit & loss': 'लाभ-हानि', 'No data': 'कोई डेटा नहीं', 'Change password': 'पासवर्ड बदलें', Mode: 'तरीका',
+  Reference: 'संदर्भ', Advances: 'एडवांस', 'Due soon': 'जल्द देय', Vaccination: 'टीकाकरण', Insemination: 'गर्भाधान',
+  'Pregnancy check': 'गर्भ जांच', Calving: 'ब्यांत', Treatment: 'इलाज', Deworming: 'कृमिनाशक', 'Dry off': 'सुखाना', Other: 'अन्य',
+  Yield: 'दूध उत्पादन', Method: 'तरीका', 'Effective from': 'लागू तारीख', 'Formula': 'फ़ॉर्मूला', 'Fat × SNF table': 'फैट × एसएनएफ टेबल',
+  'Add rate chart': 'रेट चार्ट जोड़ें', 'Minimum fat': 'न्यूनतम फैट', 'Minimum SNF': 'न्यूनतम एसएनएफ',
+  "Today's entries": 'आज की एंट्री', 'Milk slip': 'दूध पर्ची', 'Bill': 'बिल', 'Previous balance': 'पिछला बाकी',
+  'Closing balance': 'अंतिम बाकी', 'Paid in period': 'इस अवधि में भुगतान', 'Milk sold': 'दूध बेचा',
+  'Milk not sold': 'बिना बिका दूध', 'Feed sales': 'आहार बिक्री', 'Feed purchases': 'आहार खरीद', 'Paid to farmers (milk)': 'किसानों को दूध का भुगतान',
+  'Cattle costs': 'पशु खर्च', Show: 'दिखाएं', More: 'और',
+};
+
+const DICTS = { en: {}, hi };
+export const LANGS = [ ['en', 'English'], ['hi', 'हिन्दी'] ];
+
+const Ctx = createContext({ t: (s) => s, lang: 'en', setLang: () => {} });
+
+export function I18nProvider({ children }) {
+  const [lang, setLangState] = useState(localStorage.getItem('dairy.lang') || 'en');
+  const setLang = (l) => { localStorage.setItem('dairy.lang', l); setLangState(l); };
+  const t = (s) => DICTS[lang]?.[s] || s;
+  return <Ctx.Provider value={{ t, lang, setLang }}>{children}</Ctx.Provider>;
+}
+
+export const useT = () => useContext(Ctx);

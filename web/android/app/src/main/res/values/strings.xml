@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Dairy Centre</string>
+    <string name="title_activity_main">Dairy Centre</string>
+    <string name="package_name">in.dairycentre.app</string>
+    <string name="custom_url_scheme">in.dairycentre.app</string>
+</resources>

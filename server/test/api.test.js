@@ -1,0 +1,96 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+process.env.DATABASE_URL ||= 'postgres://dairy:dairy@localhost:5432/dairy_test';
+const { pool, migrate } = await import('../src/db.js');
+const { createApp } = await import('../src/app.js');
+const { rateFromChart } = await import('../src/rates.js');
+
+let server, base, token, staffToken;
+const call = async (method, path, body, tk = token) => {
+  const r = await fetch(base + path, {
+    method, headers: { 'content-type': 'application/json', authorization: `Bearer ${tk}` },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json();
+  return { status: r.status, data };
+};
+
+before(async () => {
+  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await migrate();
+  server = createApp().listen(0);
+  base = `http://localhost:${server.address().port}/api`;
+  token = (await call('POST', '/login', { username: 'admin', password: 'admin123' })).data.token;
+  await call('POST', '/users', { name: 'Ravi', username: 'ravi', password: 'pw1234', role: 'staff' });
+  staffToken = (await call('POST', '/login', { username: 'ravi', password: 'pw1234' })).data.token;
+});
+after(async () => { server.close(); await pool.end(); });
+
+test('rate chart maths', () => {
+  const formula = { method: 'formula', fat_rate: 6, snf_rate: 2, base_rate: 0 };
+  assert.equal(rateFromChart(formula, [], 4.5, 8.5), 44);
+  const matrix = { method: 'matrix' };
+  const entries = [{ fat: 3.5, snf: 8.0, rate: 30 }, { fat: 4.0, snf: 8.0, rate: 33 }, { fat: 4.0, snf: 8.5, rate: 35 }];
+  assert.equal(rateFromChart(matrix, entries, 4.2, 8.6), 35);
+  assert.equal(rateFromChart(matrix, entries, 4.2, 8.2), 33);
+  assert.equal(rateFromChart(matrix, entries, 3.0, 8.2), 0);
+  assert.equal(rateFromChart({ ...formula, min_fat: 3 }, [], 2.5, 8.5), 0);
+});
+
+test('full cycle: collection, feed, advance, bill, payment', async () => {
+  const f = (await call('POST', '/farmers', { code: 1, name: 'Suresh', village: 'Rampur', milk_type: 'cow' })).data;
+  assert.equal((await call('POST', '/farmers', { code: 1, name: 'Dup' })).status, 400);
+
+  // No chart yet -> clear error
+  const noChart = await call('POST', '/collections', { farmer_id: f.id, date: '2026-12-01', shift: 'M', milk_type: 'cow', qty: 5, fat: 4.5, snf: 8.5 });
+  assert.equal(noChart.status, 400);
+
+  assert.equal((await call('POST', '/rate-charts', { name: 'x', milk_type: 'cow', effective_from: '2026-01-01', method: 'formula', fat_rate: 6, snf_rate: 2 }, staffToken)).status, 403);
+  await call('POST', '/rate-charts', { name: 'Cow Dec', milk_type: 'cow', effective_from: '2026-12-01', method: 'formula', fat_rate: 6, snf_rate: 2 });
+
+  const c1 = await call('POST', '/collections', { farmer_id: f.id, date: '2026-12-01', shift: 'M', milk_type: 'cow', qty: 5, fat: 4.5, snf: 8.5 }, staffToken);
+  assert.equal(c1.status, 201);
+  assert.equal(c1.data.rate, 44);
+  assert.equal(c1.data.amount, 220);
+  const dup = await call('POST', '/collections', { farmer_id: f.id, date: '2026-12-01', shift: 'M', milk_type: 'cow', qty: 5, fat: 4.5, snf: 8.5 });
+  assert.equal(dup.status, 409);
+  await call('POST', '/collections', { farmer_id: f.id, date: '2026-12-01', shift: 'E', milk_type: 'cow', qty: 4, fat: 4.0, snf: 8.0 }); // 40*4=160
+
+  const item = (await call('POST', '/feed/items', { name: 'Cattle feed 50kg', unit: 'bag', sale_price: 1200 })).data;
+  await call('POST', '/feed/purchases', { item_id: item.id, date: '2026-12-01', qty: 10, cost: 10000 });
+  await call('POST', '/feed/issues', { farmer_id: f.id, item_id: item.id, date: '2026-12-02', qty: 0.25 }, staffToken); // 300
+  const stock = (await call('GET', '/feed/stock')).data;
+  assert.equal(stock[0].stock, 9.75);
+
+  await call('POST', '/advances', { farmer_id: f.id, date: '2026-12-03', amount: 50 });
+
+  await call('POST', '/bills/generate', { from: '2026-12-01', to: '2026-12-10' });
+  const bill = (await call('GET', '/bills?from=2026-12-01&to=2026-12-10')).data[0];
+  assert.equal(bill.milk_amount, 380);
+  assert.equal(bill.feed_amount, 300);
+  assert.equal(bill.closing_balance, 30);
+
+  const paid = await call('POST', '/bills/pay-all', { from: '2026-12-01', to: '2026-12-10', date: '2026-12-11' });
+  assert.equal(paid.data.paid, 1);
+  const st = (await call('GET', `/farmers/${f.id}/statement?from=2026-12-01&to=2026-12-31`)).data;
+  assert.equal(st.opening, 0);
+  assert.equal(st.closing, 0);
+  assert.equal(st.lines.length, 5);
+
+  const rep = (await call('GET', '/reports/farmers?from=2026-12-01&to=2026-12-10')).data[0];
+  assert.equal(rep.qty, 9);
+  const sum = (await call('GET', '/reports/summary?from=2026-12-01&to=2026-12-31')).data;
+  assert.equal(sum.collected.amount, 380);
+  assert.equal((await call('GET', '/reports/summary?from=2026-12-01&to=2026-12-31', null, staffToken)).status, 403);
+});
+
+test('cattle events and reminders', async () => {
+  const cow = (await call('POST', '/cattle', { tag: 'C-01', name: 'Gauri', species: 'cow', breed: 'HF' })).data;
+  const d = new Date(); d.setDate(d.getDate() - 20);
+  await call('POST', `/cattle/${cow.id}/events`, { date: d.toISOString().slice(0, 10), kind: 'insemination' });
+  const rem = (await call('GET', '/cattle/reminders')).data;
+  assert.equal(rem.length, 1);
+  await call('POST', `/cattle/${cow.id}/events`, { date: '2026-12-05', kind: 'calving' });
+  assert.equal((await call('GET', `/cattle/${cow.id}`)).data.status, 'milking');
+});

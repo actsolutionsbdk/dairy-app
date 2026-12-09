@@ -1,0 +1,119 @@
+import { useCallback, useEffect, useState } from 'react';
+import { get } from './api.js';
+import { useT } from './i18n.jsx';
+
+// Load data from the API and reload on demand.
+export function useLoad(path, deps = []) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    if (!path) return;
+    get(path).then((d) => { setData(d); setError(''); }).catch((e) => setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, ...deps]);
+  useEffect(load, [load]);
+  return [data, load, error, setData];
+}
+
+export function Field({ label, children, wide, className = '' }) {
+  return (
+    <label className={'field' + (wide ? ' wide' : '') + (className ? ' ' + className : '')}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+export function Input({ value, onChange, ...p }) {
+  return <input {...p} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
+}
+
+export function Select({ value, onChange, options, ...p }) {
+  return (
+    <select {...p} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
+      {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+    </select>
+  );
+}
+
+export function Msg({ msg }) {
+  if (!msg) return null;
+  return <div className={'msg ' + (msg.ok ? 'ok' : 'err')}>{msg.text}</div>;
+}
+
+// Runs an async action and shows success / error text.
+export function useAction() {
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (fn, okText) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fn();
+      if (okText) setMsg({ ok: true, text: okText });
+      return r;
+    } catch (e) {
+      setMsg({ ok: false, text: e.message });
+      return undefined;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { msg, setMsg, busy, run };
+}
+
+export function Table({ cols, rows, empty, foot, onRow }) {
+  const { t } = useT();
+  if (!rows) return <p className="muted">…</p>;
+  if (!rows.length) return <p className="muted">{empty || t('No data')}</p>;
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>{cols.map((c) => <th key={c.key || c.label} className={c.num ? 'num' : ''}>{c.label}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.id ?? i} onClick={onRow ? () => onRow(r) : undefined} className={onRow ? 'click' : ''}>
+              {cols.map((c) => (
+                <td key={c.key || c.label} className={c.num ? 'num' : ''}>{c.render ? c.render(r) : r[c.key]}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        {foot && <tfoot><tr>{cols.map((c) => <td key={c.key || c.label} className={c.num ? 'num' : ''}>{foot[c.key] ?? ''}</td>)}</tr></tfoot>}
+      </table>
+    </div>
+  );
+}
+
+export function Card({ title, children, actions }) {
+  return (
+    <section className="card">
+      {(title || actions) && <div className="card-head"><h2>{title}</h2><div>{actions}</div></div>}
+      {children}
+    </section>
+  );
+}
+
+export function Modal({ title, onClose, children }) {
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="card-head"><h2>{title}</h2><button className="link" onClick={onClose}>✕</button></div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function FarmerSelect({ value, onChange, farmers, ...p }) {
+  return (
+    <select {...p} value={value ?? ''} onChange={(e) => onChange(e.target.value ? +e.target.value : '')}>
+      <option value="">—</option>
+      {(farmers || []).map((f) => <option key={f.id} value={f.id}>{f.code} · {f.name}</option>)}
+    </select>
+  );
+}
+
+export const sum = (rows, k) => Math.round((rows || []).reduce((a, r) => a + (+r[k] || 0), 0) * 100) / 100;

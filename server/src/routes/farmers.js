@@ -1,0 +1,68 @@
+import { Router } from 'express';
+import { q } from '../db.js';
+import { HttpError, ownerOnly } from '../auth.js';
+import { pick, insert, update, need } from '../crud.js';
+import { statement, balanceAsOf } from '../ledger.js';
+
+const FIELDS = ['code', 'name', 'father_name', 'village', 'phone', 'milk_type', 'bank_account', 'ifsc', 'upi', 'opening_balance', 'active'];
+export const farmers = Router();
+
+farmers.get('/farmers', async (req, res) => {
+  const params = [];
+  let where = 'TRUE';
+  if (req.query.search) {
+    params.push('%' + req.query.search + '%');
+    where += ` AND (name ILIKE $1 OR village ILIKE $1 OR phone ILIKE $1 OR code::text = '${Number(req.query.search) || -1}')`;
+  }
+  if (req.query.active !== 'all') where += ' AND active';
+  const { rows } = await q(`SELECT * FROM farmers WHERE ${where} ORDER BY code`, params);
+  if (req.query.with_balance) {
+    const today = new Date().toISOString().slice(0, 10);
+    for (const f of rows) f.balance = await balanceAsOf(f.id, today);
+  }
+  res.json(rows);
+});
+
+farmers.get('/farmers/next-code', async (req, res) => {
+  const { rows } = await q('SELECT COALESCE(max(code),0)+1 AS code FROM farmers');
+  res.json(rows[0]);
+});
+
+farmers.get('/farmers/by-code/:code', async (req, res) => {
+  const { rows } = await q('SELECT * FROM farmers WHERE code=$1', [req.params.code]);
+  if (!rows[0]) throw new HttpError(404, 'No farmer with this code');
+  res.json(rows[0]);
+});
+
+farmers.get('/farmers/:id', async (req, res) => {
+  const { rows } = await q('SELECT * FROM farmers WHERE id=$1', [req.params.id]);
+  if (!rows[0]) throw new HttpError(404, 'Not found');
+  rows[0].balance = await balanceAsOf(rows[0].id, new Date().toISOString().slice(0, 10));
+  res.json(rows[0]);
+});
+
+farmers.post('/farmers', async (req, res) => {
+  need(req.body, ['code', 'name']);
+  try {
+    res.status(201).json(await insert('farmers', pick(req.body, FIELDS)));
+  } catch (e) {
+    if (e.code === '23505') throw new HttpError(400, 'This farmer code is already used');
+    throw e;
+  }
+});
+
+farmers.put('/farmers/:id', async (req, res) => {
+  const data = pick(req.body, FIELDS);
+  if (req.user.role !== 'owner') delete data.opening_balance;
+  res.json(await update('farmers', req.params.id, data));
+});
+
+farmers.delete('/farmers/:id', ownerOnly, async (req, res) => {
+  // Keep history: deactivate instead of deleting.
+  res.json(await update('farmers', req.params.id, { active: false }));
+});
+
+farmers.get('/farmers/:id/statement', async (req, res) => {
+  need(req.query, ['from', 'to']);
+  res.json(await statement(req.params.id, req.query.from, req.query.to));
+});
