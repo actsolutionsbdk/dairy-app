@@ -30,7 +30,7 @@ const hi = {
   "Today's entries": 'आज की एंट्री', 'Milk slip': 'दूध पर्ची', 'Bill': 'बिल', 'Previous balance': 'पिछला बाकी',
   'Closing balance': 'अंतिम बाकी', 'Paid in period': 'इस अवधि में भुगतान', 'Milk sold': 'दूध बेचा',
   'Milk not sold': 'बिना बिका दूध', 'Feed sales': 'आहार बिक्री', 'Feed purchases': 'आहार खरीद', 'Paid to farmers (milk)': 'किसानों को दूध का भुगतान',
-  'Cattle costs': 'पशु खर्च', Import: 'आयात', 'Bank name': 'बैंक का नाम', Aadhaar: 'आधार', Show: 'दिखाएं', More: 'और',
+  'Cattle costs': 'पशु खर्च', Import: 'आयात', 'Farmer: code / name / mobile': 'किसान: कोड / नाम / मोबाइल', 'Choose a farmer from the list': 'सूची से किसान चुनें', 'No farmer found': 'कोई किसान नहीं मिला', Farmer: 'किसान', 'Bank name': 'बैंक का नाम', Aadhaar: 'आधार', Show: 'दिखाएं', More: 'और',
 };
 
 const DICTS = { en: {}, hi };

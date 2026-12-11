@@ -22,7 +22,36 @@ export default function Collection({ isOwner }) {
   const refs = { code: useRef(), qty: useRef(), fat: useRef(), snf: useRef() };
 
   const byCode = useMemo(() => Object.fromEntries((farmers || []).map((f) => [String(f.code), f])), [farmers]);
-  const farmer = byCode[form.code];
+  // The farmer box takes a code, a name or a mobile number.
+  const [picked, setPicked] = useState(null); // farmer chosen from the list
+  const [hi, setHi] = useState(0); // highlighted suggestion
+  const query = String(form.code).trim();
+  const farmer = picked || byCode[query];
+  const matches = useMemo(() => {
+    if (!query || farmer) return [];
+    const ql = query.toLowerCase();
+    const digits = query.replace(/\D/g, '');
+    return (farmers || [])
+      .filter((f) => String(f.code).startsWith(query) || f.name.toLowerCase().includes(ql)
+        || (digits.length >= 3 && String(f.phone || '').includes(digits)))
+      .sort((a, b) => (String(b.code).startsWith(query) - String(a.code).startsWith(query)) || a.code - b.code)
+      .slice(0, 8);
+  }, [query, farmer, farmers]);
+  const choose = (f) => {
+    setPicked(f);
+    setForm((x) => ({ ...x, code: String(f.code) }));
+    setHi(0);
+    refs.qty.current?.focus();
+  };
+  const onFarmerKey = (e) => {
+    if (e.key === 'ArrowDown' && matches.length) { e.preventDefault(); setHi((h) => Math.min(h + 1, matches.length - 1)); }
+    else if (e.key === 'ArrowUp' && matches.length) { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (farmer) refs.qty.current?.focus();
+      else if (matches[hi]) choose(matches[hi]);
+    } else if (e.key === 'Escape') setForm((x) => ({ ...x, code: '' }));
+  };
 
   // Fill milk type from farmer, and default SNF from settings.
   useEffect(() => {
@@ -59,6 +88,7 @@ export default function Collection({ isOwner }) {
       setLast(full);
       setMsg({ ok: true, text: `✓ ${farmer.name}: ${saved.qty} L × ₹${saved.rate} = ${rs(saved.amount)}` });
       setForm(blank());
+      setPicked(null);
       setEditing(null);
       reload();
       refs.code.current?.focus();
@@ -66,6 +96,7 @@ export default function Collection({ isOwner }) {
 
   const edit = (r) => {
     setEditing(r.id);
+    setPicked(null);
     setForm({ code: String(r.farmer_code), milk_type: r.milk_type, qty: r.qty, fat: r.fat, snf: r.snf });
     refs.qty.current?.focus();
   };
@@ -90,10 +121,24 @@ export default function Collection({ isOwner }) {
           </Field>
         </div>
         <div className="entry">
-          <Field label={t('Farmer code')} className="code">
-            <Input ref={refs.code} value={form.code} onChange={set('code')} inputMode="numeric" onKeyDown={next('qty')} autoFocus />
+          <Field label={t('Farmer: code / name / mobile')} className="code farmer-search">
+            <Input ref={refs.code} value={form.code} onChange={(v) => { setPicked(null); setHi(0); set('code')(v); }}
+              onKeyDown={onFarmerKey} autoFocus autoComplete="off" placeholder="12 / Sunita / 98…" />
+            {matches.length > 0 && (
+              <ul className="suggest" role="listbox">
+                {matches.map((f, i) => (
+                  <li key={f.id} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''}
+                    onMouseDown={(e) => { e.preventDefault(); choose(f); }} onMouseEnter={() => setHi(i)}>
+                    <b>{f.code}</b> {f.name}<span className="muted">{[f.village, f.phone].filter(Boolean).join(' · ')}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Field>
-          <div className="farmer-name">{form.code ? (farmer ? `👨‍🌾 ${farmer.name}${farmer.village ? ' · ' + farmer.village : ''}` : '❌ ' + t('Farmer code') + '?') : t('Farmer code') + ' → ' + t('Litres') + ' → ' + t('Fat') + ' → ' + t('SNF') + ' → Enter'}</div>
+          <div className="farmer-name">{query
+            ? (farmer ? `👨‍🌾 ${farmer.code} · ${farmer.name}${farmer.village ? ' · ' + farmer.village : ''}${farmer.phone ? ' · ' + farmer.phone : ''}`
+              : matches.length ? '↓ ' + t('Choose a farmer from the list') : '❌ ' + t('No farmer found'))
+            : t('Farmer') + ' → ' + t('Litres') + ' → ' + t('Fat') + ' → ' + t('SNF') + ' → Enter'}</div>
           <Field label={t('Milk type')}>
             <Select value={form.milk_type} onChange={set('milk_type')} options={[['cow', t('Cow')], ['buffalo', t('Buffalo')]]} />
           </Field>

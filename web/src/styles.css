@@ -79,7 +79,12 @@ tr.click { cursor: pointer; } tr.click:hover { background: #f6f9f7; }
 
 .entry { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .entry .field { width: 110px; }
-.entry .field.code { width: 130px; }
+.entry .field.code { width: 260px; position: relative; }
+.suggest { position: absolute; top: 100%; left: 0; width: 360px; max-width: 90vw; margin: 2px 0 0; padding: 4px; list-style: none; background: #fff;
+  border: 1px solid #c9d2cc; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.15); z-index: 30; color: var(--text); font-size: 15px; }
+.suggest li { padding: 8px 10px; border-radius: 6px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+.suggest li .muted { margin-left: auto; }
+.suggest li.on { background: #e3f1e9; }
 .entry .farmer-name { flex: 1 1 100%; order: -1; font-weight: 600; font-size: 17px; min-height: 24px; }
 .entry input, .entry select { font-size: 18px; width: 100%; }
 .entry .preview { flex: 1; min-width: 140px; font-size: 18px; color: var(--green); align-self: center; }
@@ -100,7 +105,8 @@ tr.click { cursor: pointer; } tr.click:hover { background: #f6f9f7; }
   .sidebar.open { display: flex; }
   .content { padding: 10px; }
   .grid2 { grid-template-columns: 1fr; }
-  .entry .field, .entry .field.code { width: calc(50% - 5px); }
+  .entry .field { width: calc(50% - 5px); }
+  .entry .field.code { width: 100%; }
   .entry button.big { width: 100%; }
   .card { padding: 12px; }
   .form-grid { grid-template-columns: 1fr 1fr; }
