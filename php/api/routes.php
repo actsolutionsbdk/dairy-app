@@ -3,7 +3,23 @@
 declare(strict_types=1);
 
 // ======================= Login, settings, users =======================
-route('GET', '/health', fn() => ok(['ok' => true]));
+// Open /api/health in a browser to check the installation.
+route('GET', '/health', function () {
+    $checks = [
+        'php_version' => PHP_VERSION,
+        'php_ok' => version_compare(PHP_VERSION, '7.4', '>='),
+        'pdo_mysql' => extension_loaded('pdo_mysql'),
+        'config_php' => is_file(dirname(__DIR__) . '/config.php'),
+        'database' => false,
+    ];
+    if ($checks['pdo_mysql'] && $checks['config_php']) {
+        try { db()->query('SELECT 1'); $checks['database'] = true; }
+        catch (Throwable $e) { $checks['database_error'] = $e->getMessage(); }
+    }
+    $checks['ok'] = $checks['php_ok'] && $checks['pdo_mysql'] && $checks['config_php'] && $checks['database'];
+    if (!$checks['config_php']) $checks['next_step'] = 'Open /setup.php to finish setup';
+    return ok($checks);
+});
 
 route('POST', '/login', function () {
     $b = body();

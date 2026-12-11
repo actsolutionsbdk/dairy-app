@@ -41,7 +41,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     setSession(null);
     window.location.hash = '#/login';
   }
-  if (!res.ok) throw new Error(data.error || 'Something went wrong');
+  if (!res.ok) throw new Error(data.error || `Server problem (error ${res.status}). Open ${getServer() || location.origin}/api/health to check.`);
   return data;
 }
 

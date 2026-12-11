@@ -4,6 +4,15 @@ declare(strict_types=1);
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
 
+// If PHP itself fails (missing extension, old version...), still answer in JSON with the reason.
+register_shutdown_function(function () {
+    $e = error_get_last();
+    if ($e && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        if (!headers_sent()) { http_response_code(500); header('Content-Type: application/json; charset=utf-8'); }
+        echo json_encode(['error' => 'PHP error: ' . $e['message'] . ' (' . basename($e['file']) . ':' . $e['line'] . ')']);
+    }
+});
+
 require __DIR__ . '/lib.php';
 require __DIR__ . '/routes.php';
 
@@ -28,7 +37,10 @@ try {
     dispatch($method, $path);
 } catch (HttpError $e) {
     json_out(['error' => $e->getMessage()], $e->status);
+} catch (PDOException $e) {
+    error_log('[dairy] ' . $e);
+    json_out(['error' => 'Database error: ' . $e->getMessage()], 500);
 } catch (Throwable $e) {
     error_log('[dairy] ' . $e);
-    json_out(['error' => 'Server error'], 500);
+    json_out(['error' => 'Server error: ' . $e->getMessage()], 500);
 }

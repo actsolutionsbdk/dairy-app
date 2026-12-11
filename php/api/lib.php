@@ -2,6 +2,14 @@
 // Shared helpers: database, JSON responses, login tokens, small router.
 declare(strict_types=1);
 
+// PHP 7.4 support
+if (!function_exists('str_starts_with')) {
+    function str_starts_with($h, $n) { return strncmp((string)$h, (string)$n, strlen((string)$n)) === 0; }
+}
+if (!function_exists('str_ends_with')) {
+    function str_ends_with($h, $n) { return $n === '' || substr((string)$h, -strlen((string)$n)) === (string)$n; }
+}
+
 class HttpError extends Exception {
     public int $status;
     public bool $dbDuplicate = false;
