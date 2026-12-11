@@ -161,9 +161,6 @@ export default function Collection({ isOwner }) {
             ? (farmer ? <><FarmerPhoto farmer={farmer} size={56} /><span>{`${farmer.code} · ${farmer.name}${farmer.village ? ' · ' + farmer.village : ''}${farmer.phone ? ' · ' + farmer.phone : ''}`}</span></>
               : matches.length ? '↓ ' + t('Choose a farmer from the list') : '❌ ' + t('No farmer found'))
             : t('Farmer') + ' → ' + t('Litres') + ' → ' + t('Fat') + ' → ' + t('SNF') + ' → Enter'}</div>
-          <Field label={t('Milk type')}>
-            <Select value={form.milk_type} onChange={set('milk_type')} options={[['cow', t('Cow')], ['buffalo', t('Buffalo')]]} />
-          </Field>
           <Field label={t('Litres')}><Input ref={refs.qty} value={form.qty} onChange={set('qty')} inputMode="decimal" onKeyDown={next('fat')} /></Field>
           <Field label={t('Fat')}><Input ref={refs.fat} value={form.fat} onChange={set('fat')} inputMode="decimal" onKeyDown={next('snf')} /></Field>
           <Field label={t('SNF')}><Input ref={refs.snf} value={form.snf} onChange={set('snf')} inputMode="decimal" placeholder={String(settings?.default_snf ?? '')} onKeyDown={next('save')} /></Field>
@@ -190,7 +187,6 @@ export default function Collection({ isOwner }) {
           cols={[
             { key: 'farmer_code', label: t('Code') },
             { key: 'farmer_name', label: t('Name') },
-            { key: 'milk_type', label: t('Milk type'), render: (r) => t(r.milk_type === 'cow' ? 'Cow' : 'Buffalo') },
             { key: 'qty', label: t('Litres'), num: true },
             ...((cans || []).length ? [{ key: 'can_name', label: t('Can') }] : []),
             { key: 'fat', label: t('Fat'), num: true },
