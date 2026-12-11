@@ -4,6 +4,7 @@ import { get, post, put } from '../api.js';
 import { useT } from '../i18n.jsx';
 import { Card, Field, Input, Select, Msg, Modal, Table, useAction, useLoad } from '../ui.jsx';
 import { rs } from '../util.js';
+import { parseFarmers } from '../importFarmers.js';
 
 export function FarmerForm({ farmer, isOwner, onDone }) {
   const { t } = useT();
@@ -29,12 +30,56 @@ export function FarmerForm({ farmer, isOwner, onDone }) {
       <Field label={t('Phone')}><Input value={f.phone} onChange={set('phone')} inputMode="tel" /></Field>
       <Field label={t('Milk type')}><Select value={f.milk_type} onChange={set('milk_type')} options={[['cow', t('Cow')], ['buffalo', t('Buffalo')], ['both', t('Both')]]} /></Field>
       <Field label={t('Bank account')}><Input value={f.bank_account} onChange={set('bank_account')} /></Field>
+      <Field label={t('Bank name')}><Input value={f.bank_name} onChange={set('bank_name')} /></Field>
       <Field label={t('IFSC')}><Input value={f.ifsc} onChange={set('ifsc')} /></Field>
       <Field label={t('UPI')}><Input value={f.upi} onChange={set('upi')} /></Field>
+      <Field label={t('Aadhaar')}><Input value={f.aadhaar} onChange={set('aadhaar')} inputMode="numeric" /></Field>
+      <Field label={t('Address')} wide><Input value={f.address} onChange={set('address')} /></Field>
       {isOwner && <Field label={t('Opening balance')}><Input value={f.opening_balance} onChange={set('opening_balance')} inputMode="decimal" /></Field>}
       {f.id && <Field label={t('Active')}><Select value={String(f.active)} onChange={(v) => set('active')(v === 'true')} options={[['true', '✓'], ['false', '✕']]} /></Field>}
       <div className="wide"><Msg msg={msg} /><button className="primary" disabled={busy}>{t('Save')}</button></div>
     </form>
+  );
+}
+
+function ImportFarmers({ onDone }) {
+  const { t } = useT();
+  const [text, setText] = useState('');
+  const [updateExisting, setUpdateExisting] = useState(false);
+  const { msg, busy, run } = useAction();
+  const parsed = text.trim() ? parseFarmers(text) : null;
+  const doImport = () => run(async () => {
+    const r = await post('/farmers/import', { farmers: parsed.farmers.filter((f) => f.code), update_existing: updateExisting });
+    onDone(r);
+  });
+  return (
+    <>
+      <p className="muted">Copy the farmer list from Excel or your old software (select all rows → Ctrl+C) and paste it below.
+        From your old software's export, only rows of type “Farmer” are added; employees and centres are skipped.
+        With Excel, the first row must have column names such as Code, Name, Village, Mobile, Bank, Account No, IFSC, Aadhaar.</p>
+      <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste here (Ctrl+V)" />
+      {parsed && (
+        <>
+          {parsed.error && <div className="msg err">{parsed.error}</div>}
+          <p><b>{parsed.farmers.length}</b> farmers found{parsed.skippedOther ? `, ${parsed.skippedOther} other rows skipped (employees / centre)` : ''}.</p>
+          {parsed.warnings.length > 0 && (
+            <details open={parsed.warnings.length < 8}>
+              <summary>{parsed.warnings.length} things to check</summary>
+              <ul className="muted">{parsed.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+            </details>
+          )}
+          <Table rows={parsed.farmers.slice(0, 200)} cols={[
+            { key: 'code', label: t('Code') }, { key: 'name', label: t('Name') }, { key: 'village', label: t('Village') },
+            { key: 'phone', label: t('Phone') }, { key: 'bank_name', label: t('Bank name') }, { key: 'bank_account', label: t('Bank account') },
+            { key: 'ifsc', label: t('IFSC') },
+          ]} />
+          <label className="check"><input type="checkbox" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} />
+            If a farmer code already exists, update its details (otherwise it is left as it is)</label>
+          <Msg msg={msg} />
+          <button className="primary" onClick={doImport} disabled={busy || !parsed.farmers.length}>{t('Import')} {parsed.farmers.length} {t('Farmers')}</button>
+        </>
+      )}
+    </>
   );
 }
 
@@ -45,8 +90,14 @@ export default function Farmers({ isOwner }) {
   const [showAll, setShowAll] = useState(false);
   const [rows, reload] = useLoad(`/farmers?with_balance=1&active=${showAll ? 'all' : ''}&search=${encodeURIComponent(search)}`);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [notice, setNotice] = useState(null);
   return (
-    <Card title={t('Farmers')} actions={<button className="primary" onClick={() => setAdding(true)}>+ {t('Add farmer')}</button>}>
+    <Card title={t('Farmers')} actions={<>
+      {isOwner && <button onClick={() => setImporting(true)}>⬆ {t('Import')}</button>}
+      <button className="primary" onClick={() => setAdding(true)}>+ {t('Add farmer')}</button>
+    </>}>
+      <Msg msg={notice} />
       <div className="row">
         <Input value={search} onChange={setSearch} placeholder={t('Search')} />
         <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> show inactive</label>
@@ -59,6 +110,11 @@ export default function Farmers({ isOwner }) {
         { key: 'milk_type', label: t('Milk type'), render: (r) => t({ cow: 'Cow', buffalo: 'Buffalo', both: 'Both' }[r.milk_type]) },
         { key: 'balance', label: t('Balance'), num: true, render: (r) => <span className={r.balance < 0 ? 'danger' : ''}>{rs(r.balance)}</span> },
       ]} />
+      {importing && (
+        <Modal title={`${t('Import')} ${t('Farmers')}`} onClose={() => setImporting(false)}>
+          <ImportFarmers onDone={(r) => { setImporting(false); setNotice({ ok: true, text: `✓ Added ${r.added}, updated ${r.updated}, skipped ${r.skipped}` }); reload(); }} />
+        </Modal>
+      )}
       {adding && (
         <Modal title={t('Add farmer')} onClose={() => setAdding(false)}>
           <FarmerForm isOwner={isOwner} onDone={() => { setAdding(false); reload(); }} />

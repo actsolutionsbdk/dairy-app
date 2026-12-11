@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { q } from '../db.js';
+import { q, tx } from '../db.js';
 import { HttpError, ownerOnly } from '../auth.js';
 import { pick, insert, update, need } from '../crud.js';
 import { statement, balanceAsOf } from '../ledger.js';
 
-const FIELDS = ['code', 'name', 'father_name', 'village', 'phone', 'milk_type', 'bank_account', 'ifsc', 'upi', 'opening_balance', 'active'];
+const FIELDS = ['code', 'name', 'father_name', 'village', 'address', 'phone', 'milk_type', 'bank_account', 'bank_name', 'ifsc', 'upi', 'aadhaar', 'opening_balance', 'active'];
 export const farmers = Router();
 
 farmers.get('/farmers', async (req, res) => {
@@ -61,6 +61,26 @@ farmers.put('/farmers/:id', async (req, res) => {
 farmers.delete('/farmers/:id', ownerOnly, async (req, res) => {
   // Keep history: deactivate instead of deleting.
   res.json(await update('farmers', req.params.id, { active: false }));
+});
+
+// Bulk import: adds farmers whose code is new; with update_existing, fills in details of existing codes.
+farmers.post('/farmers/import', ownerOnly, async (req, res) => {
+  const list = Array.isArray(req.body?.farmers) ? req.body.farmers : [];
+  let added = 0, updated = 0, skipped = 0;
+  await tx(async (db) => {
+    for (const raw of list) {
+      const f = pick(raw, FIELDS);
+      if (!f.code || !f.name) { skipped++; continue; }
+      const { rows } = await db.query('SELECT id FROM farmers WHERE code=$1', [f.code]);
+      if (!rows[0]) { await insert('farmers', f, db); added++; }
+      else if (req.body.update_existing) {
+        const data = Object.fromEntries(Object.entries(f).filter(([k, v]) => v != null && k !== 'code' && k !== 'opening_balance'));
+        if (Object.keys(data).length) await update('farmers', rows[0].id, data, db);
+        updated++;
+      } else skipped++;
+    }
+  });
+  res.json({ added, updated, skipped });
 });
 
 farmers.get('/farmers/:id/statement', async (req, res) => {

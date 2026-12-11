@@ -114,6 +114,7 @@ function tx(callable $fn) {
 function migrate(): void {
     try {
         db()->query('SELECT 1 FROM users LIMIT 1');
+        upgrade_schema();
         return; // already set up
     } catch (PDOException $e) {
         // tables missing: create them
@@ -238,3 +239,11 @@ function dispatch(string $method, string $path): void {
 
 // Return [data, status] from route handlers.
 function ok($data, int $status = 200): array { return [$data, $status]; }
+
+// Upgrades for databases made by older versions (cheap check, runs on each request).
+function upgrade_schema(): void {
+    $have = array_column(q("SHOW COLUMNS FROM farmers")['rows'], 'Field');
+    foreach (['bank_name' => 'VARCHAR(60)', 'aadhaar' => 'VARCHAR(20)', 'address' => 'VARCHAR(255)'] as $col => $type) {
+        if (!in_array($col, $have, true)) db()->exec("ALTER TABLE farmers ADD COLUMN $col $type");
+    }
+}

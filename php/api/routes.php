@@ -152,7 +152,7 @@ function make_bill(int $farmerId, string $from, string $to): array {
 }
 
 // ======================= Farmers =======================
-const FARMER_FIELDS = ['code', 'name', 'father_name', 'village', 'phone', 'milk_type', 'bank_account', 'ifsc', 'upi', 'opening_balance', 'active'];
+const FARMER_FIELDS = ['code', 'name', 'father_name', 'village', 'address', 'phone', 'milk_type', 'bank_account', 'bank_name', 'ifsc', 'upi', 'aadhaar', 'opening_balance', 'active'];
 
 route('GET', '/farmers', function () {
     $params = []; $where = 'TRUE';
@@ -201,6 +201,30 @@ route('PUT', '/farmers/:id', function ($p) {
 route('DELETE', '/farmers/:id', function ($p) {
     owner_only();
     return ok(update_row('farmers', $p['id'], ['active' => false])); // keep history
+});
+
+// Bulk import: adds farmers whose code is new; with update_existing, fills in details of existing codes.
+route('POST', '/farmers/import', function () {
+    owner_only();
+    $b = body();
+    $list = is_array($b['farmers'] ?? null) ? $b['farmers'] : [];
+    $counts = tx(function () use ($list, $b) {
+        $c = ['added' => 0, 'updated' => 0, 'skipped' => 0];
+        foreach ($list as $raw) {
+            if (!is_array($raw)) { $c['skipped']++; continue; }
+            $f = pick($raw, FARMER_FIELDS);
+            if (empty($f['code']) || empty($f['name'])) { $c['skipped']++; continue; }
+            $row = q1('SELECT id FROM farmers WHERE code=$1', [$f['code']]);
+            if (!$row) { insert('farmers', $f); $c['added']++; }
+            elseif (!empty($b['update_existing'])) {
+                $data = array_filter($f, fn($v, $k) => $v !== null && $k !== 'code' && $k !== 'opening_balance', ARRAY_FILTER_USE_BOTH);
+                if ($data) update_row('farmers', $row['id'], $data);
+                $c['updated']++;
+            } else $c['skipped']++;
+        }
+        return $c;
+    });
+    return ok($counts);
 });
 
 route('GET', '/farmers/:id/statement', function ($p) {

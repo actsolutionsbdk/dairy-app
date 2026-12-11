@@ -91,6 +91,24 @@ test('full cycle: collection, feed, advance, bill, payment', async () => {
   assert.equal((await call('GET', '/reports/summary?from=2026-12-01&to=2026-12-31', null, staffToken)).status, 403);
 });
 
+test('farmer import', async () => {
+  const farmers = [
+    { code: 101, name: 'Import One', village: 'Mirjapur', aadhaar: '123412341234', bank_name: 'SBI', ifsc: 'SBIN0002014' },
+    { code: 102, name: 'Import Two' },
+    { code: 101, name: 'Duplicate in list' },
+    { name: 'No code' },
+  ];
+  assert.equal((await call('POST', '/farmers/import', { farmers }, staffToken)).status, 403);
+  const r = (await call('POST', '/farmers/import', { farmers })).data;
+  assert.deepEqual(r, { added: 2, updated: 0, skipped: 2 });
+  const again = (await call('POST', '/farmers/import', { farmers: [{ code: 102, name: 'Import Two', phone: '9999999999' }], update_existing: true })).data;
+  assert.equal(again.updated, 1);
+  const f = (await call('GET', '/farmers/by-code/101')).data;
+  assert.equal(f.aadhaar, '123412341234');
+  assert.equal(f.bank_name, 'SBI');
+  assert.equal((await call('GET', '/farmers/by-code/102')).data.phone, '9999999999');
+});
+
 test('cattle events and reminders', async () => {
   const cow = (await call('POST', '/cattle', { tag: 'C-01', name: 'Gauri', species: 'cow', breed: 'HF' })).data;
   const d = new Date(); d.setDate(d.getDate() - 20);

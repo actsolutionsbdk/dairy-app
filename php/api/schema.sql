@@ -26,6 +26,9 @@ CREATE TABLE IF NOT EXISTS farmers (
   bank_account VARCHAR(40),
   ifsc VARCHAR(20),
   upi VARCHAR(60),
+  bank_name VARCHAR(60),
+  aadhaar VARCHAR(20),
+  address VARCHAR(255),
   opening_balance DECIMAL(12,2) NOT NULL DEFAULT 0,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP

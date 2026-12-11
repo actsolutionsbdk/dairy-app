@@ -85,6 +85,11 @@ export const DEFAULT_SETTINGS = {
 export async function migrate() {
   const sql = fs.readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
   await pool.query(sql);
+  // Upgrades for databases made by older versions.
+  for (const [col, type] of [['bank_name', 'VARCHAR(60)'], ['aadhaar', 'VARCHAR(20)'], ['address', 'VARCHAR(255)']]) {
+    const { rows } = await q(`SHOW COLUMNS FROM farmers LIKE '${col}'`);
+    if (!rows.length) await q(`ALTER TABLE farmers ADD COLUMN ${col} ${type}`);
+  }
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
     await q('INSERT IGNORE INTO settings(`key`, value) VALUES ($1, $2)', [k, JSON.stringify(v)]);
   }
