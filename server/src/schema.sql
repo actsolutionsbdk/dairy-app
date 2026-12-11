@@ -213,3 +213,22 @@ CREATE TABLE IF NOT EXISTS expenses (
   note VARCHAR(255),
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Farmer photos (small JPEGs, kept in the database so no folder permissions are needed).
+CREATE TABLE IF NOT EXISTS farmer_photos (
+  farmer_id INT PRIMARY KEY,
+  mime VARCHAR(30) NOT NULL DEFAULT 'image/jpeg',
+  data MEDIUMBLOB NOT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (farmer_id) REFERENCES farmers(id) ON DELETE CASCADE
+);
+
+-- Milk cans of the centre (containers the collected milk is stored in).
+CREATE TABLE IF NOT EXISTS cans (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(40) NOT NULL UNIQUE,
+  capacity DECIMAL(8,2) NOT NULL CHECK (capacity > 0),
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  note VARCHAR(255),
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

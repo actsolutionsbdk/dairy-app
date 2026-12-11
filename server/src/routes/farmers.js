@@ -16,7 +16,7 @@ farmers.get('/farmers', async (req, res) => {
     where += ' AND (name LIKE $1 OR village LIKE $1 OR phone LIKE $1 OR code = $2)';
   }
   if (req.query.active !== 'all') where += ' AND active';
-  const { rows } = await q(`SELECT * FROM farmers WHERE ${where} ORDER BY code`, params);
+  const { rows } = await q(`SELECT f.*, (SELECT UNIX_TIMESTAMP(p.updated_at) FROM farmer_photos p WHERE p.farmer_id=f.id) AS photo_v FROM farmers f WHERE ${where} ORDER BY code`, params);
   if (req.query.with_balance) {
     const today = new Date().toISOString().slice(0, 10);
     for (const f of rows) f.balance = await balanceAsOf(f.id, today);
@@ -36,7 +36,7 @@ farmers.get('/farmers/by-code/:code', async (req, res) => {
 });
 
 farmers.get('/farmers/:id', async (req, res) => {
-  const { rows } = await q('SELECT * FROM farmers WHERE id=$1', [req.params.id]);
+  const { rows } = await q('SELECT f.*, (SELECT UNIX_TIMESTAMP(p.updated_at) FROM farmer_photos p WHERE p.farmer_id=f.id) AS photo_v FROM farmers f WHERE id=$1', [req.params.id]);
   if (!rows[0]) throw new HttpError(404, 'Not found');
   rows[0].balance = await balanceAsOf(rows[0].id, new Date().toISOString().slice(0, 10));
   res.json(rows[0]);
@@ -81,6 +81,29 @@ farmers.post('/farmers/import', ownerOnly, async (req, res) => {
     }
   });
   res.json({ added, updated, skipped });
+});
+
+// ---------- Photos ----------
+farmers.get('/farmers/:id/photo', async (req, res) => {
+  const { rows } = await q('SELECT mime, data FROM farmer_photos WHERE farmer_id=$1', [req.params.id]);
+  if (!rows[0]) throw new HttpError(404, 'No photo');
+  res.setHeader('Content-Type', rows[0].mime);
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  res.send(rows[0].data);
+});
+
+farmers.post('/farmers/:id/photo', async (req, res) => {
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(String(req.body?.data || ''));
+  if (!m) throw new HttpError(400, 'Please choose a JPG or PNG photo');
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 1.5 * 1024 * 1024) throw new HttpError(400, 'Photo is too large');
+  await q('REPLACE INTO farmer_photos(farmer_id, mime, data) VALUES ($1,$2,$3)', [req.params.id, m[1], buf]);
+  res.json({ ok: true });
+});
+
+farmers.delete('/farmers/:id/photo', async (req, res) => {
+  await q('DELETE FROM farmer_photos WHERE farmer_id=$1', [req.params.id]);
+  res.json({ ok: true });
 });
 
 farmers.get('/farmers/:id/statement', async (req, res) => {

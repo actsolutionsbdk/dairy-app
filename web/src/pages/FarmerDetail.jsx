@@ -4,6 +4,7 @@ import { useT } from '../i18n.jsx';
 import { Card, Field, Input, Modal, Table, useLoad } from '../ui.jsx';
 import { rs, num, fmtDate, today, addDays } from '../util.js';
 import { FarmerForm } from './Farmers.jsx';
+import { PhotoEditor } from '../photo.jsx';
 import { printHtml, whatsappLink, esc } from '../print.js';
 
 export default function FarmerDetail({ isOwner }) {
@@ -28,6 +29,7 @@ export default function FarmerDetail({ isOwner }) {
   return (
     <>
       <Card title={`${f.code} · ${f.name}`} actions={<button onClick={() => setEditing(true)}>{t('Edit')}</button>}>
+        <PhotoEditor farmer={f} onChange={reloadF} />
         <div className="tiles">
           <div className="tile"><span>{t('Balance')}</span><b className={f.balance < 0 ? 'danger' : ''}>{rs(f.balance)}</b></div>
           <div className="tile"><span>{t('Village')}</span><b>{f.village || '—'}</b></div>

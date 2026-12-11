@@ -4,6 +4,7 @@ import { useT } from '../i18n.jsx';
 import { Card, Field, Input, Select, Msg, Table, useAction, useLoad, sum } from '../ui.jsx';
 import { today, currentShift, rs, num } from '../util.js';
 import { printSlip, slipText, whatsappLink } from '../print.js';
+import { FarmerPhoto } from '../photo.jsx';
 
 const blank = (milkType = 'cow') => ({ code: '', milk_type: milkType, qty: '', fat: '', snf: '' });
 
@@ -18,6 +19,12 @@ export default function Collection({ isOwner }) {
   const [farmers] = useLoad('/farmers');
   const [settings] = useLoad('/settings');
   const [rows, reload] = useLoad(`/collections?date=${date}&shift=${shift}`);
+  const [cans, reloadCans] = useLoad(`/cans?date=${date}&shift=${shift}`);
+  // The can being filled stays chosen for the next entries.
+  const [canId, setCanId] = useState(() => localStorage.getItem('dairy.can') || '');
+  const chooseCan = (v) => { setCanId(v); localStorage.setItem('dairy.can', v); };
+  const activeCans = (cans || []).filter((c) => c.active || String(c.id) === String(canId));
+  const can = activeCans.find((c) => String(c.id) === String(canId));
   const { msg, setMsg, busy, run } = useAction();
   const refs = { code: useRef(), qty: useRef(), fat: useRef(), snf: useRef() };
 
@@ -82,27 +89,30 @@ export default function Collection({ isOwner }) {
   const save = () =>
     run(async () => {
       if (!farmer) throw new Error(t('Farmer code') + '?');
-      const body = { farmer_id: farmer.id, date, shift, milk_type: form.milk_type, qty: form.qty, fat: form.fat, snf: form.snf || settings?.default_snf };
+      const body = { farmer_id: farmer.id, date, shift, milk_type: form.milk_type, qty: form.qty, fat: form.fat, snf: form.snf || settings?.default_snf, can_id: form.can_id !== undefined ? form.can_id : (can ? can.id : null) };
       const saved = editing ? await put(`/collections/${editing}`, body) : await post('/collections', body);
       const full = { ...saved, farmer_code: farmer.code, farmer_name: farmer.name, phone: farmer.phone };
       setLast(full);
-      setMsg({ ok: true, text: `✓ ${farmer.name}: ${saved.qty} L × ₹${saved.rate} = ${rs(saved.amount)}` });
+      const canNote = can && !editing && can.filled + +saved.qty >= can.capacity
+        ? ` · ⚠ ${t('Can')} ${can.name} ${t('is full')} (${num(can.filled + +saved.qty)}/${num(can.capacity)} L)` : '';
+      setMsg({ ok: true, text: `✓ ${farmer.name}: ${saved.qty} L × ₹${saved.rate} = ${rs(saved.amount)}${canNote}` });
       setForm(blank());
       setPicked(null);
       setEditing(null);
       reload();
+      reloadCans();
       refs.code.current?.focus();
     });
 
   const edit = (r) => {
     setEditing(r.id);
     setPicked(null);
-    setForm({ code: String(r.farmer_code), milk_type: r.milk_type, qty: r.qty, fat: r.fat, snf: r.snf });
+    setForm({ code: String(r.farmer_code), milk_type: r.milk_type, qty: r.qty, fat: r.fat, snf: r.snf, can_id: r.can_id });
     refs.qty.current?.focus();
   };
 
   const remove = (r) => {
-    if (confirm(`${t('Delete')} ${r.farmer_name} ${r.qty} L?`)) run(async () => { await del(`/collections/${r.id}`); reload(); });
+    if (confirm(`${t('Delete')} ${r.farmer_name} ${r.qty} L?`)) run(async () => { await del(`/collections/${r.id}`); reload(); reloadCans(); });
   };
 
   const missing = (farmers || []).filter((f) => !(rows || []).some((r) => r.farmer_id === f.id));
@@ -119,6 +129,18 @@ export default function Collection({ isOwner }) {
               ))}
             </div>
           </Field>
+          {activeCans.length > 0 && (
+            <Field label={t('Can')}>
+              <Select value={canId} onChange={chooseCan} options={[['', '—'], ...activeCans.map((c) => [String(c.id),
+                `${c.name} · ${num(c.filled)}/${num(c.capacity)} L${c.filled >= c.capacity ? ' ✔ ' + t('full') : ''}`])]} />
+            </Field>
+          )}
+          {can && (
+            <div className="can-mini" title={`${num(can.filled)}/${num(can.capacity)} L`}>
+              <div className={'bar' + (can.filled >= can.capacity ? ' full' : '')}><div style={{ width: Math.min(100, can.filled / can.capacity * 100) + '%' }} /></div>
+              <span className="muted">{num(Math.max(0, can.capacity - can.filled))} L {t('left')}</span>
+            </div>
+          )}
         </div>
         <div className="entry">
           <Field label={t('Farmer: code / name / mobile')} className="code farmer-search">
@@ -129,14 +151,14 @@ export default function Collection({ isOwner }) {
                 {matches.map((f, i) => (
                   <li key={f.id} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''}
                     onMouseDown={(e) => { e.preventDefault(); choose(f); }} onMouseEnter={() => setHi(i)}>
-                    <b>{f.code}</b> {f.name}<span className="muted">{[f.village, f.phone].filter(Boolean).join(' · ')}</span>
+                    <FarmerPhoto farmer={f} size={30} /><b>{f.code}</b> {f.name}<span className="muted">{[f.village, f.phone].filter(Boolean).join(' · ')}</span>
                   </li>
                 ))}
               </ul>
             )}
           </Field>
           <div className="farmer-name">{query
-            ? (farmer ? `👨‍🌾 ${farmer.code} · ${farmer.name}${farmer.village ? ' · ' + farmer.village : ''}${farmer.phone ? ' · ' + farmer.phone : ''}`
+            ? (farmer ? <><FarmerPhoto farmer={farmer} size={56} /><span>{`${farmer.code} · ${farmer.name}${farmer.village ? ' · ' + farmer.village : ''}${farmer.phone ? ' · ' + farmer.phone : ''}`}</span></>
               : matches.length ? '↓ ' + t('Choose a farmer from the list') : '❌ ' + t('No farmer found'))
             : t('Farmer') + ' → ' + t('Litres') + ' → ' + t('Fat') + ' → ' + t('SNF') + ' → Enter'}</div>
           <Field label={t('Milk type')}>
@@ -170,6 +192,7 @@ export default function Collection({ isOwner }) {
             { key: 'farmer_name', label: t('Name') },
             { key: 'milk_type', label: t('Milk type'), render: (r) => t(r.milk_type === 'cow' ? 'Cow' : 'Buffalo') },
             { key: 'qty', label: t('Litres'), num: true },
+            ...((cans || []).length ? [{ key: 'can_name', label: t('Can') }] : []),
             { key: 'fat', label: t('Fat'), num: true },
             { key: 'snf', label: t('SNF'), num: true },
             { key: 'rate', label: t('Rate'), num: true },

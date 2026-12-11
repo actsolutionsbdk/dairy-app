@@ -161,7 +161,7 @@ route('GET', '/farmers', function () {
         $where .= ' AND (name LIKE $1 OR village LIKE $1 OR phone LIKE $1 OR code = $2)';
     }
     if (($_GET['active'] ?? '') !== 'all') $where .= ' AND active';
-    $rows = q("SELECT * FROM farmers WHERE $where ORDER BY code", $params)['rows'];
+    $rows = q("SELECT f.*, (SELECT UNIX_TIMESTAMP(p.updated_at) FROM farmer_photos p WHERE p.farmer_id=f.id) AS photo_v FROM farmers f WHERE $where ORDER BY code", $params)['rows'];
     if (!empty($_GET['with_balance'])) foreach ($rows as &$f) $f['balance'] = balance_as_of($f['id'], today());
     return ok($rows);
 });
@@ -175,7 +175,7 @@ route('GET', '/farmers/by-code/:code', function ($p) {
 });
 
 route('GET', '/farmers/:id', function ($p) {
-    $f = q1('SELECT * FROM farmers WHERE id=$1', [$p['id']]);
+    $f = q1('SELECT f.*, (SELECT UNIX_TIMESTAMP(p.updated_at) FROM farmer_photos p WHERE p.farmer_id=f.id) AS photo_v FROM farmers f WHERE id=$1', [$p['id']]);
     if (!$f) throw new HttpError(404, 'Not found');
     $f['balance'] = balance_as_of($f['id'], today());
     return ok($f);
@@ -226,6 +226,35 @@ route('POST', '/farmers/import', function () {
     });
     return ok($counts);
 });
+
+// ---------- Photos ----------
+route('GET', '/farmers/:id/photo', function ($p) {
+    $r = q1('SELECT mime, data FROM farmer_photos WHERE farmer_id=$1', [$p['id']]);
+    if (!$r) throw new HttpError(404, 'No photo');
+    header('Content-Type: ' . $r['mime']);
+    header('Cache-Control: private, max-age=86400');
+    echo $r['data'];
+    return null;
+});
+
+route('POST', '/farmers/:id/photo', function ($p) {
+    if (!preg_match('#^data:(image/(?:jpeg|png|webp));base64,(.+)$#s', (string)(body()['data'] ?? ''), $m)) throw new HttpError(400, 'Please choose a JPG or PNG photo');
+    $bin = base64_decode($m[2], true);
+    if ($bin === false) throw new HttpError(400, 'Please choose a JPG or PNG photo');
+    if (strlen($bin) > 1.5 * 1024 * 1024) throw new HttpError(400, 'Photo is too large');
+    $st = db()->prepare('REPLACE INTO farmer_photos(farmer_id, mime, data) VALUES (?,?,?)');
+    $st->bindValue(1, (int)$p['id'], PDO::PARAM_INT);
+    $st->bindValue(2, $m[1]);
+    $st->bindValue(3, $bin, PDO::PARAM_LOB);
+    try { $st->execute(); } catch (PDOException $e) { throw map_db_error($e); }
+    return ok(['ok' => true]);
+});
+
+route('DELETE', '/farmers/:id/photo', function ($p) {
+    q('DELETE FROM farmer_photos WHERE farmer_id=$1', [$p['id']]);
+    return ok(['ok' => true]);
+});
+
 
 route('GET', '/farmers/:id/statement', function ($p) {
     need($_GET, ['from', 'to']);
@@ -329,6 +358,47 @@ route('GET', '/rate', function () {
     return ok(['rate' => $rate, 'chart' => $chart ? ['id' => $chart['id'], 'name' => $chart['name']] : null]);
 });
 
+// ======================= Milk cans =======================
+function can_data(array $b): array {
+    $name = trim((string)($b['name'] ?? ''));
+    if ($name === '') throw new HttpError(400, 'Give the can a name or number');
+    $cap = (float)($b['capacity'] ?? 0);
+    if (!($cap > 0) || $cap > 10000) throw new HttpError(400, 'Can size (litres) must be more than 0');
+    return ['name' => $name, 'capacity' => $cap, 'active' => !isset($b['active']) || $b['active'] ? 1 : 0, 'note' => ($b['note'] ?? '') ?: null];
+}
+
+route('GET', '/cans', function () {
+    current_user();
+    $date = $_GET['date'] ?? today();
+    $shift = $_GET['shift'] ?? '';
+    $params = [$date];
+    $sf = '';
+    if ($shift !== '') { $params[] = $shift; $sf = ' AND shift=$2'; }
+    return ok(q("SELECT k.*, COALESCE(c.filled,0) AS filled, COALESCE(c.entries,0) AS entries FROM cans k
+      LEFT JOIN (SELECT can_id, sum(qty) AS filled, count(*) AS entries FROM collections WHERE date=$1$sf AND can_id IS NOT NULL GROUP BY can_id) c ON c.can_id=k.id
+      ORDER BY k.active DESC, k.name", $params)['rows']);
+});
+
+route('POST', '/cans', function () {
+    owner_only();
+    try { return ok(insert('cans', can_data(body())), 201); }
+    catch (HttpError $e) { if ($e->dbDuplicate) throw new HttpError(409, 'A can with this name already exists'); throw $e; }
+});
+
+route('PUT', '/cans/:id', function ($p) {
+    owner_only();
+    $old = q1('SELECT * FROM cans WHERE id=$1', [$p['id']]);
+    if (!$old) throw new HttpError(404, 'Not found');
+    try { return ok(update_row('cans', $p['id'], can_data(array_merge($old, body())))); }
+    catch (HttpError $e) { if ($e->dbDuplicate) throw new HttpError(409, 'A can with this name already exists'); throw $e; }
+});
+
+route('DELETE', '/cans/:id', function ($p) {
+    owner_only();
+    q('UPDATE collections SET can_id=NULL WHERE can_id=$1', [$p['id']]);
+    return ok(remove_row('cans', $p['id']));
+});
+
 // ======================= Milk collection =======================
 function build_collection(array $b, array $user): array {
     need($b, ['farmer_id', 'date', 'shift', 'milk_type', 'qty', 'fat', 'snf']);
@@ -342,13 +412,14 @@ function build_collection(array $b, array $user): array {
     }
     return ['farmer_id' => $b['farmer_id'], 'date' => $b['date'], 'shift' => $b['shift'], 'milk_type' => $b['milk_type'],
         'qty' => $qty, 'fat' => $fat, 'snf' => $snf, 'clr' => $b['clr'] ?? null, 'rate' => $rate, 'amount' => round2($qty * $rate),
-        'source' => $b['source'] ?? 'manual', 'entered_by' => $user['id']];
+        'source' => $b['source'] ?? 'manual', 'entered_by' => $user['id'],
+        'can_id' => (isset($b['can_id']) && $b['can_id'] !== '' && $b['can_id'] !== null) ? (int)$b['can_id'] : null];
 }
 
 route('GET', '/collections', function () {
     current_user();
     [$where, $params] = filters(['date' => 'c.date = ?', 'from' => 'c.date >= ?', 'to' => 'c.date <= ?', 'shift' => 'c.shift = ?', 'farmer_id' => 'c.farmer_id = ?']);
-    return ok(q("SELECT c.*, f.code AS farmer_code, f.name AS farmer_name FROM collections c JOIN farmers f ON f.id=c.farmer_id
+    return ok(q("SELECT c.*, f.code AS farmer_code, f.name AS farmer_name, k.name AS can_name FROM collections c JOIN farmers f ON f.id=c.farmer_id LEFT JOIN cans k ON k.id=c.can_id
       $where ORDER BY c.date DESC, c.shift, c.created_at DESC LIMIT 5000", $params)['rows']);
 });
 

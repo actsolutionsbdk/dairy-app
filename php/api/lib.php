@@ -119,9 +119,9 @@ function migrate(): void {
     } catch (PDOException $e) {
         // tables missing: create them
     }
-    $sql = file_get_contents(__DIR__ . '/schema.sql');
-    $sql = preg_replace('/^\s*--.*$/m', '', $sql);
-    foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) db()->exec($stmt);
+    run_schema_file();
+    ensure_can_column();
+    q('INSERT IGNORE INTO settings(`key`, value) VALUES ($1, $2)', ['schema_version', (string)SCHEMA_VERSION]);
     $defaults = ['centre_name' => 'My Dairy Collection Centre', 'centre_address' => '', 'centre_phone' => '',
         'payment_cycle_days' => 10, 'default_snf' => 8.5, 'sms_enabled' => false];
     foreach ($defaults as $k => $v) q('INSERT IGNORE INTO settings(`key`, value) VALUES ($1, $2)', [$k, json_encode($v)]);
@@ -240,10 +240,27 @@ function dispatch(string $method, string $path): void {
 // Return [data, status] from route handlers.
 function ok($data, int $status = 200): array { return [$data, $status]; }
 
-// Upgrades for databases made by older versions (cheap check, runs on each request).
+const SCHEMA_VERSION = 3;
+
+function run_schema_file(): void {
+    $sql = file_get_contents(__DIR__ . '/schema.sql');
+    $sql = preg_replace('/^\s*--.*$/m', '', $sql);
+    foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) db()->exec($stmt);
+}
+
+// Upgrades databases made by older versions of the app (only does work when the version changes).
+function ensure_can_column(): void {
+    if (!q("SHOW COLUMNS FROM collections LIKE 'can_id'")['rows']) db()->exec('ALTER TABLE collections ADD COLUMN can_id INT NULL');
+}
+
 function upgrade_schema(): void {
+    $row = q1("SELECT value FROM settings WHERE `key`='schema_version'");
+    if ($row && (int)json_decode($row['value']) >= SCHEMA_VERSION) return;
+    run_schema_file(); // creates any new tables
     $have = array_column(q("SHOW COLUMNS FROM farmers")['rows'], 'Field');
     foreach (['bank_name' => 'VARCHAR(60)', 'aadhaar' => 'VARCHAR(20)', 'address' => 'VARCHAR(255)'] as $col => $type) {
         if (!in_array($col, $have, true)) db()->exec("ALTER TABLE farmers ADD COLUMN $col $type");
     }
+    ensure_can_column();
+    q('INSERT INTO settings(`key`, value) VALUES ($1,$2) ON DUPLICATE KEY UPDATE value=VALUES(value)', ['schema_version', (string)SCHEMA_VERSION]);
 }

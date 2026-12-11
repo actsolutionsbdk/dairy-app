@@ -15,11 +15,13 @@ import CattleDetail from './pages/CattleDetail.jsx';
 import Sales from './pages/Sales.jsx';
 import Reports from './pages/Reports.jsx';
 import Settings from './pages/Settings.jsx';
+import Cans from './pages/Cans.jsx';
 
 const NAV = [
   ['/', 'Dashboard', '📊'],
   ['/collection', 'Milk entry', '🥛'],
   ['/farmers', 'Farmers', '👨‍🌾'],
+  ['/cans', 'Milk cans', '🪣'],
   ['/feed', 'Cattle feed', '🌾'],
   ['/payments', 'Payments', '💰', 'owner'],
   ['/cattle', 'My cattle', '🐄'],
@@ -70,6 +72,7 @@ export default function App() {
           <Route path="/collection" element={<Collection isOwner={isOwner} />} />
           <Route path="/farmers" element={<Farmers isOwner={isOwner} />} />
           <Route path="/farmers/:id" element={<FarmerDetail isOwner={isOwner} />} />
+          <Route path="/cans" element={<Cans isOwner={isOwner} />} />
           <Route path="/feed" element={<Feed isOwner={isOwner} />} />
           <Route path="/cattle" element={<Cattle />} />
           <Route path="/cattle/:id" element={<CattleDetail />} />

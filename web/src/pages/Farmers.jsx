@@ -5,6 +5,7 @@ import { useT } from '../i18n.jsx';
 import { Card, Field, Input, Select, Msg, Modal, Table, useAction, useLoad } from '../ui.jsx';
 import { rs } from '../util.js';
 import { parseFarmers } from '../importFarmers.js';
+import { FarmerPhoto } from '../photo.jsx';
 
 export function FarmerForm({ farmer, isOwner, onDone }) {
   const { t } = useT();
@@ -103,6 +104,7 @@ export default function Farmers({ isOwner }) {
         <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> show inactive</label>
       </div>
       <Table rows={rows} onRow={(r) => nav(`/farmers/${r.id}`)} cols={[
+        { key: 'photo', label: '', render: (r) => <FarmerPhoto farmer={r} size={34} /> },
         { key: 'code', label: t('Code') },
         { key: 'name', label: t('Name'), render: (r) => <>{r.name}{!r.active && <span className="badge">inactive</span>}</> },
         { key: 'village', label: t('Village') },

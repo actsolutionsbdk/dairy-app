@@ -109,6 +109,38 @@ test('farmer import', async () => {
   assert.equal((await call('GET', '/farmers/by-code/102')).data.phone, '9999999999');
 });
 
+test('milk cans and farmer photo', async () => {
+  const f = (await call('GET', '/farmers/by-code/101')).data;
+  assert.equal((await call('POST', '/cans', { name: 'C1', capacity: 40 }, staffToken)).status, 403);
+  const c1 = (await call('POST', '/cans', { name: 'C1', capacity: 40 })).data;
+  assert.equal((await call('POST', '/cans', { name: 'C1', capacity: 20 })).status, 409);
+  assert.equal((await call('POST', '/cans', { name: 'C2', capacity: 0 })).status, 400);
+  assert.equal((await call('PUT', `/cans/${c1.id}`, { capacity: 50 })).data.capacity, 50);
+  const e = await call('POST', '/collections', { farmer_id: f.id, date: '2026-12-11', shift: 'M', milk_type: 'cow', qty: 6, fat: 4.5, snf: 8.5, can_id: c1.id }, staffToken);
+  assert.equal(e.status, 201);
+  assert.equal(e.data.can_id, c1.id);
+  let cans = (await call('GET', '/cans?date=2026-12-11&shift=M')).data;
+  assert.equal(cans[0].filled, 6);
+  assert.equal(cans[0].capacity, 50);
+  assert.equal((await call('GET', '/cans?date=2026-12-11&shift=E')).data[0].filled, 0);
+  assert.equal((await call('GET', '/collections?date=2026-12-11')).data[0].can_name, 'C1');
+  await call('DELETE', `/cans/${c1.id}`);
+  assert.equal((await call('GET', '/cans')).data.length, 0);
+  assert.equal((await call('GET', '/collections?date=2026-12-11')).data[0].can_id, null);
+
+  // 1x1 PNG
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  assert.equal((await call('POST', `/farmers/${f.id}/photo`, { data: 'nope' })).status, 400);
+  assert.equal((await call('POST', `/farmers/${f.id}/photo`, { data: png })).status, 200);
+  const r = await fetch(`${base}/farmers/${f.id}/photo?token=${token}`);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-type').split(';')[0], 'image/png');
+  assert.equal(Buffer.from(await r.arrayBuffer()).subarray(1, 4).toString(), 'PNG');
+  assert.ok((await call('GET', `/farmers/${f.id}`)).data.photo_v > 0);
+  await call('DELETE', `/farmers/${f.id}/photo`);
+  assert.equal((await call('GET', `/farmers/${f.id}`)).data.photo_v, null);
+});
+
 test('cattle events and reminders', async () => {
   const cow = (await call('POST', '/cattle', { tag: 'C-01', name: 'Gauri', species: 'cow', breed: 'HF' })).data;
   const d = new Date(); d.setDate(d.getDate() - 20);

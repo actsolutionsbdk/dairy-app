@@ -31,6 +31,12 @@ const hi = {
   'Closing balance': 'अंतिम बाकी', 'Paid in period': 'इस अवधि में भुगतान', 'Milk sold': 'दूध बेचा',
   'Milk not sold': 'बिना बिका दूध', 'Feed sales': 'आहार बिक्री', 'Feed purchases': 'आहार खरीद', 'Paid to farmers (milk)': 'किसानों को दूध का भुगतान',
   'Cattle costs': 'पशु खर्च', Import: 'आयात', 'Farmer: code / name / mobile': 'किसान: कोड / नाम / मोबाइल', 'Choose a farmer from the list': 'सूची से किसान चुनें', 'No farmer found': 'कोई किसान नहीं मिला', Farmer: 'किसान', 'Bank name': 'बैंक का नाम', Aadhaar: 'आधार', Show: 'दिखाएं', More: 'और',
+  'Milk cans': 'दूध के कैन', Cans: 'कैन', Can: 'कैन', 'Add can': 'कैन जोड़ें', 'Total size': 'कुल क्षमता', 'Milk in cans': 'कैन में दूध',
+  'Space left': 'बची जगह', Size: 'क्षमता', 'Size (litres)': 'क्षमता (लीटर)', filled: 'भरा', left: 'बाकी', full: 'भरा हुआ', 'is full': 'भर गया',
+  'Can name / number': 'कैन का नाम / नंबर', 'In use': 'चालू', 'Not in use': 'बंद', 'Over the size by': 'क्षमता से ज़्यादा',
+  'No cans yet.': 'अभी कोई कैन नहीं।', 'Press "Add can" to add your first can.': '"कैन जोड़ें" दबाकर पहला कैन जोड़ें।',
+  'Choose the can in Milk entry to see how full each can is.': 'हर कैन कितना भरा है देखने के लिए दूध एंट्री में कैन चुनें।',
+  'Take photo': 'फ़ोटो खींचें', 'Choose photo': 'फ़ोटो चुनें', 'Remove photo': 'फ़ोटो हटाएं',
 };
 
 const DICTS = { en: {}, hi };

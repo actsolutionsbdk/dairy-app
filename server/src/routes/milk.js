@@ -62,6 +62,42 @@ milk.get('/rate', async (req, res) => {
   res.json({ rate, chart: chart && { id: chart.id, name: chart.name } });
 });
 
+// ---------- Milk cans ----------
+function canData(b) {
+  const name = String(b.name ?? '').trim();
+  if (!name) throw new HttpError(400, 'Give the can a name or number');
+  const capacity = +b.capacity;
+  if (!(capacity > 0) || capacity > 10000) throw new HttpError(400, 'Can size (litres) must be more than 0');
+  return { name, capacity, active: b.active === undefined || b.active ? 1 : 0, note: b.note || null };
+}
+const canDup = (e) => { if (e.code === '23505') throw new HttpError(409, 'A can with this name already exists'); throw e; };
+
+milk.get('/cans', async (req, res) => {
+  const date = req.query.date || new Date().toISOString().slice(0, 10);
+  const params = [date];
+  let sf = '';
+  if (req.query.shift) { params.push(req.query.shift); sf = ' AND shift=$2'; }
+  const { rows } = await q(`SELECT k.*, COALESCE(c.filled,0) AS filled, COALESCE(c.entries,0) AS entries FROM cans k
+    LEFT JOIN (SELECT can_id, sum(qty) AS filled, count(*) AS entries FROM collections WHERE date=$1${sf} AND can_id IS NOT NULL GROUP BY can_id) c ON c.can_id=k.id
+    ORDER BY k.active DESC, k.name`, params);
+  res.json(rows.map((r) => ({ ...r, filled: Number(r.filled), entries: Number(r.entries) })));
+});
+
+milk.post('/cans', ownerOnly, async (req, res) => {
+  res.status(201).json(await insert('cans', canData(req.body || {})).catch(canDup));
+});
+
+milk.put('/cans/:id', ownerOnly, async (req, res) => {
+  const old = (await q('SELECT * FROM cans WHERE id=$1', [req.params.id])).rows[0];
+  if (!old) throw new HttpError(404, 'Not found');
+  res.json(await update('cans', req.params.id, canData({ ...old, ...req.body })).catch(canDup));
+});
+
+milk.delete('/cans/:id', ownerOnly, async (req, res) => {
+  await q('UPDATE collections SET can_id=NULL WHERE can_id=$1', [req.params.id]);
+  res.json(await remove('cans', req.params.id));
+});
+
 // ---------- Collections ----------
 async function buildCollection(body, user, db) {
   need(body, ['farmer_id', 'date', 'shift', 'milk_type', 'qty', 'fat', 'snf']);
@@ -78,6 +114,7 @@ async function buildCollection(body, user, db) {
     farmer_id: body.farmer_id, date: body.date, shift: body.shift, milk_type: body.milk_type,
     qty, fat, snf, clr: body.clr ?? null, rate, amount: amountFor(qty, rate),
     source: body.source || 'manual', entered_by: user.id,
+    can_id: body.can_id === undefined || body.can_id === '' || body.can_id === null ? null : +body.can_id,
   };
 }
 
@@ -90,7 +127,7 @@ milk.get('/collections', async (req, res) => {
   if (req.query.shift) add('c.shift = ?', req.query.shift);
   if (req.query.farmer_id) add('c.farmer_id = ?', req.query.farmer_id);
   const { rows } = await q(
-    `SELECT c.*, f.code AS farmer_code, f.name AS farmer_name FROM collections c JOIN farmers f ON f.id=c.farmer_id
+    `SELECT c.*, f.code AS farmer_code, f.name AS farmer_name, k.name AS can_name FROM collections c JOIN farmers f ON f.id=c.farmer_id LEFT JOIN cans k ON k.id=c.can_id
      ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY c.date DESC, c.shift, c.created_at DESC LIMIT 5000`,
     params
   );

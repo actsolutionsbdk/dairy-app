@@ -90,6 +90,7 @@ export async function migrate() {
     const { rows } = await q(`SHOW COLUMNS FROM farmers LIKE '${col}'`);
     if (!rows.length) await q(`ALTER TABLE farmers ADD COLUMN ${col} ${type}`);
   }
+  if (!(await q("SHOW COLUMNS FROM collections LIKE 'can_id'")).rows.length) await q('ALTER TABLE collections ADD COLUMN can_id INT NULL');
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
     await q('INSERT IGNORE INTO settings(`key`, value) VALUES ($1, $2)', [k, JSON.stringify(v)]);
   }

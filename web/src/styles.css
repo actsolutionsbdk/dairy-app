@@ -112,3 +112,30 @@ tr.click { cursor: pointer; } tr.click:hover { background: #f6f9f7; }
   .form-grid { grid-template-columns: 1fr 1fr; }
 }
 @media print { .topbar, .sidebar { display: none; } .app { display: block; } }
+
+/* Farmer photos */
+.avatar { border-radius: 50%; object-fit: cover; flex: none; background: #e3ebe6; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+.avatar.empty { color: #9aa8a0; }
+.photo-edit { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.photo-edit > .avatar { cursor: pointer; }
+.photo-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.photo-big { max-width: 92vw; max-height: 88vh; border-radius: 10px; margin: auto; display: block; }
+.modal-bg:has(.photo-big) { display: flex; align-items: center; justify-content: center; }
+.farmer-name { display: flex; align-items: center; gap: 10px; }
+.suggest li { align-items: center; }
+
+/* Milk cans */
+.cans { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.can { border: 1px solid #dfe6e2; border-radius: var(--radius); padding: 12px; display: flex; gap: 12px; align-items: stretch; background: #fff; }
+.can.off { opacity: .55; }
+.can .tank { width: 34px; border: 2px solid #8aa596; border-radius: 6px 6px 10px 10px; position: relative; overflow: hidden; min-height: 70px; background: #f4f7f5; }
+.can .tank div { position: absolute; left: 0; right: 0; bottom: 0; background: #cfe6f5; }
+.can .tank.full div { background: #f3c27a; }
+.can .info { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.can .info b { font-size: 18px; }
+.can .info .muted { font-size: 13px; }
+.can-mini { display: flex; flex-direction: column; gap: 4px; justify-content: center; min-width: 140px; }
+.can-mini .bar { height: 12px; border: 1px solid #b9c9bf; border-radius: 6px; overflow: hidden; background: #f4f7f5; display: block; }
+.can-mini .bar div { height: 100%; background: #7fb9e0; border-radius: 0; }
+.can-mini .bar.full div { background: #f0a94a; }
+.can .info .link { padding: 0; }
