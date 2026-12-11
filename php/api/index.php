@@ -25,6 +25,8 @@ $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $pos = strpos($path, '/api/');
 $path = $pos === false ? '/' : substr($path, $pos + 4);
 $path = '/' . trim(rawurldecode($path), '/');
+// Works without URL Rewrite too: api/index.php?r=/login
+if (isset($_GET['r'])) $path = '/' . trim((string)$_GET['r'], '/');
 
 try {
     if ($path !== '/health') {
