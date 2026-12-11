@@ -22,9 +22,15 @@ export async function api(path, { method = 'GET', body } = {}) {
   const s = getSession();
   let res;
   try {
+    // PUT/DELETE are sent as POST + X-HTTP-Method: some IIS/PHP servers only allow GET and POST.
+    const tunnel = method === 'PUT' || method === 'DELETE';
     res = await fetch(getServer() + '/api' + path, {
-      method,
-      headers: { 'Content-Type': 'application/json', ...(s ? { Authorization: 'Bearer ' + s.token } : {}) },
+      method: tunnel ? 'POST' : method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(tunnel ? { 'X-HTTP-Method': method } : {}),
+        ...(s ? { Authorization: 'Bearer ' + s.token, 'X-Token': s.token } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {

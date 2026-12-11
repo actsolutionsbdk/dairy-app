@@ -16,7 +16,9 @@ Web app + Android app for a dairy farm with a milk collection centre.
 
 ## Put it on your server
 
-**Windows server: follow [WINDOWS-SETUP.md](WINDOWS-SETUP.md)** (one-click setup, auto-start, nightly backup).
+**Windows IIS + PHP + MySQL: follow [WINDOWS-SETUP.md](WINDOWS-SETUP.md).** The `php/` folder is the complete site (PHP API + built web app); copy it into the IIS site folder and open `/setup.php`.
+
+The options below use the Node.js server in `server/` instead.
 
 ### Option A — with Docker (easiest)
 1. Install Docker on the server.
@@ -46,6 +48,7 @@ To use it from outside the centre (phone on mobile data), open port 8080 on your
 - Printing slips works from the website on a PC; on the phone use the WhatsApp button.
 
 ## For developers
+- `php/` PHP 8 + PDO MySQL version of the API (`php/api/`), with the built web app copied in. After changing the web app run `cd web && npm run build:php`. The same tests run against it: start `php -S 127.0.0.1:8091 -t php scripts/php-dev-router.php`, then `cd server && API_BASE=http://127.0.0.1:8091/api npm test`.
 - `server/` Node.js + Express + MySQL 8. Tables are created automatically on start (`server/src/schema.sql`). Tests: `cd server && npm test` (needs a `dairy_test` MySQL database the `dairy` user can use; wipes it).
 - `web/` React + Vite. Dev: run the server on 8080, then `cd web && npm run dev`.
 - `web/android/` Capacitor Android project (needs Node 24 for the Capacitor CLI).

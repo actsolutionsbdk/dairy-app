@@ -20,14 +20,18 @@ before(async () => {
   const [tables] = await pool.query('SHOW TABLES');
   const names = tables.map((t) => '`' + Object.values(t)[0] + '`');
   if (names.length) await pool.query(`SET FOREIGN_KEY_CHECKS=0; DROP TABLE ${names.join(',')}; SET FOREIGN_KEY_CHECKS=1;`);
-  await migrate();
-  server = createApp().listen(0);
-  base = `http://localhost:${server.address().port}/api`;
+  if (process.env.API_BASE) {
+    base = process.env.API_BASE; // test another server (e.g. the PHP version)
+  } else {
+    await migrate();
+    server = createApp().listen(0);
+    base = `http://localhost:${server.address().port}/api`;
+  }
   token = (await call('POST', '/login', { username: 'admin', password: 'admin123' })).data.token;
   await call('POST', '/users', { name: 'Ravi', username: 'ravi', password: 'pw1234', role: 'staff' });
   staffToken = (await call('POST', '/login', { username: 'ravi', password: 'pw1234' })).data.token;
 });
-after(async () => { server.close(); await pool.end(); });
+after(async () => { server?.close(); await pool.end(); });
 
 test('rate chart maths', () => {
   const formula = { method: 'formula', fat_rate: 6, snf_rate: 2, base_rate: 0 };

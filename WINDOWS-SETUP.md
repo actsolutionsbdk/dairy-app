@@ -1,45 +1,35 @@
-# Install Dairy Centre on a Windows server / PC
+# Install Dairy Centre on your Windows server (IIS + PHP + MySQL)
 
-Takes about 20 minutes. You need internet during setup.
+The app runs like your other PHP sites in IIS. No extra programs to run.
 
-## 1. What you need
-1. **MySQL 8** — you already have it. Keep your MySQL **root password** ready. The app makes its own database called `dairy`; your other databases are not touched.
-2. **Node.js** (LTS version, free): https://nodejs.org → download the Windows installer → Next, Next, Finish (keep all defaults).
+## What you need (you already have most of it)
+- **IIS with PHP 8.0 or newer** (same as your other PHP sites). In `php.ini`, `extension=pdo_mysql` must be on.
+- **MySQL 5.7 or 8**, with your MySQL root password.
+- **IIS URL Rewrite** module. If it's missing: https://www.iis.net/downloads/microsoft/url-rewrite
 
-## 2. Get the app
-1. Open https://github.com/actsolutionsbdk/dairy-app → green **Code** button → **Download ZIP**.
-2. Unzip it to `C:\DairyCentre` (so you have `C:\DairyCentre\windows\1-setup.bat`).
+## Steps
+1. Download the code: https://github.com/actsolutionsbdk/dairy-app → green **Code** button → **Download ZIP**, and unzip it.
+2. Empty `D:\ACT_Server\www\dairy`, then copy **everything inside the `php` folder** of the ZIP into it.
+   You should now have `D:\ACT_Server\www\dairy\index.html`, `setup.php`, `web.config` and the `api` and `assets` folders.
+3. In IIS Manager → site **dairy** → **Basic Settings**: Physical path = `D:\ACT_Server\www\dairy`.
+4. Open **https://dairy.actsolutions.co.in/setup.php** in a browser.
+   Fill in the MySQL root password and choose a password for the app login **admin**, then click **Set up**.
+   (It creates a new database called `dairy`; your other databases are not touched.)
+5. Click **Open the app** and log in as **admin**.
 
-## 3. Run setup
-1. Open `C:\DairyCentre\windows`.
-2. Right-click **1-setup.bat** → **Run as administrator**.
-3. It asks for your MySQL port (just press Enter for 3306), the MySQL root password, and a new password for the app's **admin** login.
-4. Wait until it says **Done**.
+First things to set up in the app: Settings (centre name, payment cycle, staff logins) → Rate chart (cow and buffalo) → Farmers → Cattle feed items.
 
-The app now runs in the background and starts by itself whenever the PC starts.
-
-## 4. Open the app
-- On the server PC: http://localhost:8080
-- On phones / other computers on the same Wi-Fi: `http://SERVER-IP:8080`
-  (find SERVER-IP: open Command Prompt, type `ipconfig`, look for **IPv4 Address**, e.g. 192.168.1.10).
-  Tip: in your Wi-Fi router, reserve this IP for the server so it never changes.
-- Log in as **admin** with the password you chose. Then go to **Settings** to add your centre name, payment cycle and staff logins.
-
-**First things to set up:** Settings → Rate chart (cow and buffalo) → Farmers → Cattle feed items. Then start milk entry.
+## If something doesn't work
+- **setup.php says config.php could not be saved**: copy the text it shows into a new file `config.php` in the same folder (or give the IIS user write permission to the folder and try again).
+- **Page shows a 500 error**: check that PHP works for this site (other PHP sites on the same server use the same PHP), and that `pdo_mysql` is enabled.
+- **HTTPS / certificate warning**: in IIS → dairy → Bindings → https → pick the SSL certificate for dairy.actsolutions.co.in (create one the same way as for crm.actsolutions.co.in).
+- **Site doesn't open from outside**: at your domain provider, make sure `dairy` points to the same IP as `crm`.
 
 ## Android app
-- Install the APK (from GitHub → Actions → latest run → Artifacts → `dairy-centre-apk`), open it, and type the server address `http://SERVER-IP:8080` on the login screen.
-- Or open the address in Chrome on the phone → ⋮ menu → **Add to Home screen / Install app**.
-- Phones must be on the same Wi-Fi as the server. To use it from outside (mobile data), ask me and I'll help set up secure remote access.
+Install the APK (GitHub → Actions → latest run → Artifacts → `dairy-centre-apk`), open it, and enter `https://dairy.actsolutions.co.in` as the server address. Or open the site in Chrome on the phone → ⋮ → **Install app**.
 
-## Everyday files (in `C:\DairyCentre\windows`)
-| File | What it does |
-|---|---|
-| `start.bat` | Runs the app in a window (only if the background one is stopped) |
-| `stop.bat` | Stops the background app |
-| `backup.bat` | Makes a backup now (also runs automatically every night at 11 PM) |
-| `update.bat` | After I send a new version: unzip it over the old folder, then run this as administrator |
+## Backups
+Back up the `dairy` database the same way as your other MySQL databases (for example MySQL Workbench → Data Export, or `mysqldump -u root -p dairy > dairy-backup.sql`). Do it daily and keep copies off the server.
 
-**Backups** are saved in `C:\DairyCentre\backups` as `.sql` files. Copy this folder to a pen drive or Google Drive every week. Copies older than 60 days are deleted automatically.
-
-**Problems?** Look at `C:\DairyCentre\server.log`, or run `start.bat` to see the error on screen, and send me a photo of it.
+## Updating to a new version
+Copy the new `php` folder contents over the old ones, but **keep your `config.php`**.

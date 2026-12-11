@@ -1,5 +1,5 @@
 # Builds the Android app (APK) on GitHub. Download it from the run's "Artifacts".
-name: Test and build Android APK
+name: Test and build
 on:
   push:
     branches: [main]
@@ -53,3 +53,35 @@ jobs:
       - run: npm test
         env:
           DATABASE_URL: mysql://dairy:dairy@127.0.0.1:3306/dairy_test
+
+  test-php:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: dairy_test
+          MYSQL_USER: dairy
+          MYSQL_PASSWORD: dairy
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.1"
+          extensions: pdo_mysql
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          echo "<?php return ['db_host'=>'127.0.0.1','db_port'=>3306,'db_name'=>'dairy_test','db_user'=>'dairy','db_pass'=>'dairy','jwt_secret'=>'ci','admin_password'=>'admin123'];" > php/config.php
+          cp scripts/php-dev-router.php /tmp/router.php
+          php -S 127.0.0.1:8091 -t php /tmp/router.php &
+          sleep 2
+      - run: npm ci && npm test
+        working-directory: server
+        env:
+          DATABASE_URL: mysql://dairy:dairy@127.0.0.1:3306/dairy_test
+          API_BASE: http://127.0.0.1:8091/api
