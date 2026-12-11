@@ -24,6 +24,13 @@ export function cleanIfsc(v) {
 }
 export const ifscLooksValid = (s) => !s || /^[A-Z]{4}0[A-Z0-9]{6}$/.test(s);
 
+export const CATEGORIES = ['Gen', 'OBC', 'SEBC', 'SC', 'ST'];
+export const category = (v) => {
+  const c = clean(v).toUpperCase().replace(/[^A-Z]/g, '');
+  if (c === 'GEN' || c === 'GENERAL' || c === 'UR') return 'Gen';
+  return CATEGORIES.includes(c) ? c : '';
+};
+
 const milkType = (v) => {
   const s = clean(v).toLowerCase();
   if (s.startsWith('buf')) return 'buffalo';
@@ -44,6 +51,9 @@ const HEADERS = {
   ifsc: /^(ifsc|ifsc ?code)$/,
   upi: /^(upi|upi ?id)$/,
   aadhaar: /^(aadhaar|aadhar|uid|aadhaar ?no|aadhar ?no)$/,
+  category: /^(category|caste|caste ?category|social ?category)$/,
+  account_holder: /^(account ?holder|a\/?c ?holder|holder ?name|account ?name)$/,
+  bank_branch: /^(branch|bank ?branch|branch ?name)$/,
 };
 
 function fromHeader(rows) {
@@ -69,6 +79,9 @@ function fromHeader(rows) {
       ifsc: cleanIfsc(get('ifsc')),
       upi: get('upi'),
       aadhaar: get('aadhaar').replace(/\D/g, ''),
+      category: category(get('category')),
+      account_holder: get('account_holder'),
+      bank_branch: get('bank_branch'),
     };
   });
 }
@@ -91,6 +104,7 @@ function fromOldSoftware(rows) {
       bank_name: clean(r[16]),
       ifsc: cleanIfsc(r[17]),
       milk_type: milkType(r[25] || 'cow'),
+      category: category(r[34]),
       _dob: blankDate(clean(r[18])),
     });
   }

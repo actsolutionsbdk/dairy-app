@@ -240,7 +240,7 @@ function dispatch(string $method, string $path): void {
 // Return [data, status] from route handlers.
 function ok($data, int $status = 200): array { return [$data, $status]; }
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 function run_schema_file(): void {
     $sql = file_get_contents(__DIR__ . '/schema.sql');
@@ -258,7 +258,7 @@ function upgrade_schema(): void {
     if ($row && (int)json_decode($row['value']) >= SCHEMA_VERSION) return;
     run_schema_file(); // creates any new tables
     $have = array_column(q("SHOW COLUMNS FROM farmers")['rows'], 'Field');
-    foreach (['bank_name' => 'VARCHAR(60)', 'aadhaar' => 'VARCHAR(20)', 'address' => 'VARCHAR(255)'] as $col => $type) {
+    foreach (['bank_name' => 'VARCHAR(60)', 'aadhaar' => 'VARCHAR(20)', 'address' => 'VARCHAR(255)', 'category' => 'VARCHAR(10)', 'account_holder' => 'VARCHAR(100)', 'bank_branch' => 'VARCHAR(60)'] as $col => $type) {
         if (!in_array($col, $have, true)) db()->exec("ALTER TABLE farmers ADD COLUMN $col $type");
     }
     ensure_can_column();

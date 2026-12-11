@@ -34,8 +34,19 @@ export default function FarmerDetail({ isOwner }) {
           <div className="tile"><span>{t('Balance')}</span><b className={f.balance < 0 ? 'danger' : ''}>{rs(f.balance)}</b></div>
           <div className="tile"><span>{t('Village')}</span><b>{f.village || '—'}</b></div>
           <div className="tile"><span>{t('Phone')}</span><b>{f.phone ? <a href={`tel:${f.phone}`}>{f.phone}</a> : '—'}</b></div>
-          <div className="tile"><span>{t('UPI')}</span><b>{f.upi || '—'}</b></div>
+          <div className="tile"><span>{t('Category')}</span><b>{f.category || '—'}</b></div>
         </div>
+        <h3 className="form-section">🏦 {t('Bank details')}</h3>
+        <dl className="details">
+          <dt>{t('Account holder name')}</dt><dd>{f.account_holder || f.name}</dd>
+          <dt>{t('Bank account')}</dt><dd>{f.bank_account || '—'}</dd>
+          <dt>{t('Bank name')}</dt><dd>{f.bank_name || '—'}</dd>
+          <dt>{t('Branch')}</dt><dd>{f.bank_branch || '—'}</dd>
+          <dt>{t('IFSC')}</dt><dd>{f.ifsc || '—'}</dd>
+          <dt>{t('UPI')}</dt><dd>{f.upi || '—'}</dd>
+          {f.aadhaar && <><dt>{t('Aadhaar')}</dt><dd>{f.aadhaar}</dd></>}
+        </dl>
+        {!f.bank_account && !f.upi && <p className="muted">{t('No bank details yet.')} <button className="link" onClick={() => setEditing(true)}>{t('Edit')}</button></p>}
         <p className="muted"><Link to="/farmers">← {t('Farmers')}</Link></p>
       </Card>
       <Card title={t('Statement')} actions={st && <>

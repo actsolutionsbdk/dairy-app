@@ -36,7 +36,8 @@ const hi = {
   'Can name / number': 'कैन का नाम / नंबर', 'In use': 'चालू', 'Not in use': 'बंद', 'Over the size by': 'क्षमता से ज़्यादा',
   'No cans yet.': 'अभी कोई कैन नहीं।', 'Press "Add can" to add your first can.': '"कैन जोड़ें" दबाकर पहला कैन जोड़ें।',
   'Choose the can in Milk entry to see how full each can is.': 'हर कैन कितना भरा है देखने के लिए दूध एंट्री में कैन चुनें।',
-  'Take photo': 'फ़ोटो खींचें', 'Choose photo': 'फ़ोटो चुनें', 'Remove photo': 'फ़ोटो हटाएं',
+  'Take photo': 'फ़ोटो खींचें', 'Bank details': 'बैंक विवरण', 'Account holder name': 'खाताधारक का नाम',
+  Branch: 'शाखा', 'No bank details yet.': 'अभी बैंक विवरण नहीं है।', 'IFSC should be 11 characters, 5th is zero': 'IFSC 11 अक्षर का होता है, 5वां शून्य होता है', 'Choose photo': 'फ़ोटो चुनें', 'Remove photo': 'फ़ोटो हटाएं',
 };
 
 const DICTS = { en: {}, hi };

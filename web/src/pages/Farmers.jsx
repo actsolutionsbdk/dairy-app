@@ -4,7 +4,7 @@ import { get, post, put } from '../api.js';
 import { useT } from '../i18n.jsx';
 import { Card, Field, Input, Select, Msg, Modal, Table, useAction, useLoad } from '../ui.jsx';
 import { rs } from '../util.js';
-import { parseFarmers } from '../importFarmers.js';
+import { parseFarmers, CATEGORIES } from '../importFarmers.js';
 import { FarmerPhoto } from '../photo.jsx';
 
 export function FarmerForm({ farmer, isOwner, onDone }) {
@@ -30,12 +30,17 @@ export function FarmerForm({ farmer, isOwner, onDone }) {
       <Field label={t('Village')}><Input value={f.village} onChange={set('village')} /></Field>
       <Field label={t('Phone')}><Input value={f.phone} onChange={set('phone')} inputMode="tel" /></Field>
       <Field label={t('Milk type')}><Select value={f.milk_type} onChange={set('milk_type')} options={[['cow', t('Cow')], ['buffalo', t('Buffalo')], ['both', t('Both')]]} /></Field>
-      <Field label={t('Bank account')}><Input value={f.bank_account} onChange={set('bank_account')} /></Field>
-      <Field label={t('Bank name')}><Input value={f.bank_name} onChange={set('bank_name')} /></Field>
-      <Field label={t('IFSC')}><Input value={f.ifsc} onChange={set('ifsc')} /></Field>
-      <Field label={t('UPI')}><Input value={f.upi} onChange={set('upi')} /></Field>
+      <Field label={t('Category')}><Select value={f.category || ''} onChange={set('category')} options={[['', '—'], ...CATEGORIES.map((c) => [c, c])]} /></Field>
       <Field label={t('Aadhaar')}><Input value={f.aadhaar} onChange={set('aadhaar')} inputMode="numeric" /></Field>
       <Field label={t('Address')} wide><Input value={f.address} onChange={set('address')} /></Field>
+      <h3 className="wide form-section">🏦 {t('Bank details')}</h3>
+      <Field label={t('Account holder name')}><Input value={f.account_holder} onChange={set('account_holder')} placeholder={f.name || ''} /></Field>
+      <Field label={t('Bank account')}><Input value={f.bank_account} onChange={set('bank_account')} inputMode="numeric" /></Field>
+      <Field label={t('Bank name')}><Input value={f.bank_name} onChange={set('bank_name')} placeholder="SBI / OGB" /></Field>
+      <Field label={t('Branch')}><Input value={f.bank_branch} onChange={set('bank_branch')} /></Field>
+      <Field label={t('IFSC')}><Input value={f.ifsc} onChange={(v) => set('ifsc')(v.toUpperCase())} />
+        {f.ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(f.ifsc) && <small className="danger">{t('IFSC should be 11 characters, 5th is zero')}</small>}</Field>
+      <Field label={t('UPI')}><Input value={f.upi} onChange={set('upi')} /></Field>
       {isOwner && <Field label={t('Opening balance')}><Input value={f.opening_balance} onChange={set('opening_balance')} inputMode="decimal" /></Field>}
       {f.id && <Field label={t('Active')}><Select value={String(f.active)} onChange={(v) => set('active')(v === 'true')} options={[['true', '✓'], ['false', '✕']]} /></Field>}
       <div className="wide"><Msg msg={msg} /><button className="primary" disabled={busy}>{t('Save')}</button></div>
@@ -72,7 +77,7 @@ function ImportFarmers({ onDone }) {
           <Table rows={parsed.farmers.slice(0, 200)} cols={[
             { key: 'code', label: t('Code') }, { key: 'name', label: t('Name') }, { key: 'village', label: t('Village') },
             { key: 'phone', label: t('Phone') }, { key: 'bank_name', label: t('Bank name') }, { key: 'bank_account', label: t('Bank account') },
-            { key: 'ifsc', label: t('IFSC') },
+            { key: 'ifsc', label: t('IFSC') }, { key: 'category', label: t('Category') },
           ]} />
           <label className="check"><input type="checkbox" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} />
             If a farmer code already exists, update its details (otherwise it is left as it is)</label>
@@ -109,6 +114,7 @@ export default function Farmers({ isOwner }) {
         { key: 'name', label: t('Name'), render: (r) => <>{r.name}{!r.active && <span className="badge">inactive</span>}</> },
         { key: 'village', label: t('Village') },
         { key: 'phone', label: t('Phone') },
+        { key: 'category', label: t('Category') },
         { key: 'milk_type', label: t('Milk type'), render: (r) => t({ cow: 'Cow', buffalo: 'Buffalo', both: 'Both' }[r.milk_type]) },
         { key: 'balance', label: t('Balance'), num: true, render: (r) => <span className={r.balance < 0 ? 'danger' : ''}>{rs(r.balance)}</span> },
       ]} />

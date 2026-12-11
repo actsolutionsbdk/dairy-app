@@ -93,7 +93,7 @@ test('full cycle: collection, feed, advance, bill, payment', async () => {
 
 test('farmer import', async () => {
   const farmers = [
-    { code: 101, name: 'Import One', village: 'Mirjapur', aadhaar: '123412341234', bank_name: 'SBI', ifsc: 'SBIN0002014' },
+    { code: 101, name: 'Import One', village: 'Mirjapur', aadhaar: '123412341234', bank_name: 'SBI', ifsc: 'SBIN0002014', category: 'obc', account_holder: 'Import One', bank_branch: 'Basudevpur' },
     { code: 102, name: 'Import Two' },
     { code: 101, name: 'Duplicate in list' },
     { name: 'No code' },
@@ -107,6 +107,18 @@ test('farmer import', async () => {
   assert.equal(f.aadhaar, '123412341234');
   assert.equal(f.bank_name, 'SBI');
   assert.equal((await call('GET', '/farmers/by-code/102')).data.phone, '9999999999');
+});
+
+test('farmer category and bank details', async () => {
+  const f = (await call('GET', '/farmers/by-code/101')).data;
+  assert.equal(f.category, 'OBC');
+  assert.equal(f.bank_branch, 'Basudevpur');
+  assert.equal((await call('PUT', `/farmers/${f.id}`, { category: 'general', account_holder: 'Holder' })).data.category, 'Gen');
+  assert.equal((await call('PUT', `/farmers/${f.id}`, { category: 'sebc' })).data.category, 'SEBC');
+  assert.equal((await call('PUT', `/farmers/${f.id}`, { category: 'XYZ' })).status, 400);
+  const g = (await call('PUT', `/farmers/${f.id}`, { category: '' })).data;
+  assert.equal(g.category, null);
+  assert.equal(g.account_holder, 'Holder');
 });
 
 test('milk cans and farmer photo', async () => {

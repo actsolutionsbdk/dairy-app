@@ -152,7 +152,20 @@ function make_bill(int $farmerId, string $from, string $to): array {
 }
 
 // ======================= Farmers =======================
-const FARMER_FIELDS = ['code', 'name', 'father_name', 'village', 'address', 'phone', 'milk_type', 'bank_account', 'bank_name', 'ifsc', 'upi', 'aadhaar', 'opening_balance', 'active'];
+const FARMER_FIELDS = ['code', 'name', 'father_name', 'village', 'address', 'phone', 'milk_type', 'bank_account', 'bank_name', 'ifsc', 'upi', 'aadhaar', 'category', 'account_holder', 'bank_branch', 'opening_balance', 'active'];
+const CATEGORIES = ['Gen', 'OBC', 'SEBC', 'SC', 'ST'];
+// Social category: accepts any spelling (gen, General, obc, ...) and stores Gen / OBC / SEBC / SC / ST.
+function farmer_data(array $b): array {
+    $d = pick($b, FARMER_FIELDS);
+    if (array_key_exists('category', $d)) {
+        $c = preg_replace('/[^A-Z]/', '', strtoupper(trim((string)($d['category'] ?? ''))));
+        if ($c === '') $d['category'] = null;
+        elseif (in_array($c, ['GEN', 'GENERAL', 'UR'], true)) $d['category'] = 'Gen';
+        elseif (in_array($c, CATEGORIES, true)) $d['category'] = $c;
+        else throw new HttpError(400, 'Category must be one of ' . implode(', ', CATEGORIES));
+    }
+    return $d;
+}
 
 route('GET', '/farmers', function () {
     $params = []; $where = 'TRUE';
@@ -185,7 +198,7 @@ route('POST', '/farmers', function () {
     current_user();
     need(body(), ['code', 'name']);
     try {
-        return ok(insert('farmers', pick(body(), FARMER_FIELDS)), 201);
+        return ok(insert('farmers', farmer_data(body())), 201);
     } catch (HttpError $e) {
         if ($e->dbDuplicate) throw new HttpError(400, 'This farmer code is already used');
         throw $e;
@@ -193,7 +206,7 @@ route('POST', '/farmers', function () {
 });
 
 route('PUT', '/farmers/:id', function ($p) {
-    $data = pick(body(), FARMER_FIELDS);
+    $data = farmer_data(body());
     if (current_user()['role'] !== 'owner') unset($data['opening_balance']);
     return ok(update_row('farmers', $p['id'], $data));
 });
@@ -212,7 +225,7 @@ route('POST', '/farmers/import', function () {
         $c = ['added' => 0, 'updated' => 0, 'skipped' => 0];
         foreach ($list as $raw) {
             if (!is_array($raw)) { $c['skipped']++; continue; }
-            $f = pick($raw, FARMER_FIELDS);
+            $f = farmer_data($raw);
             if (empty($f['code']) || empty($f['name'])) { $c['skipped']++; continue; }
             $row = q1('SELECT id FROM farmers WHERE code=$1', [$f['code']]);
             if (!$row) { insert('farmers', $f); $c['added']++; }

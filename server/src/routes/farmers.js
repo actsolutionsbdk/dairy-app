@@ -4,7 +4,20 @@ import { HttpError, ownerOnly } from '../auth.js';
 import { pick, insert, update, need } from '../crud.js';
 import { statement, balanceAsOf } from '../ledger.js';
 
-const FIELDS = ['code', 'name', 'father_name', 'village', 'address', 'phone', 'milk_type', 'bank_account', 'bank_name', 'ifsc', 'upi', 'aadhaar', 'opening_balance', 'active'];
+const FIELDS = ['code', 'name', 'father_name', 'village', 'address', 'phone', 'milk_type', 'bank_account', 'bank_name', 'ifsc', 'upi', 'aadhaar', 'category', 'account_holder', 'bank_branch', 'opening_balance', 'active'];
+export const CATEGORIES = ['Gen', 'OBC', 'SEBC', 'SC', 'ST'];
+// Social category: accepts any spelling (gen, General, obc, ...) and stores Gen / OBC / SEBC / SC / ST.
+function farmerData(body) {
+  const d = pick(body, FIELDS);
+  if ('category' in d) {
+    const c = String(d.category ?? '').trim().toUpperCase().replace(/[^A-Z]/g, '');
+    if (!c) d.category = null;
+    else if (c === 'GEN' || c === 'GENERAL' || c === 'UR') d.category = 'Gen';
+    else if (CATEGORIES.includes(c)) d.category = c;
+    else throw new HttpError(400, `Category must be one of ${CATEGORIES.join(', ')}`);
+  }
+  return d;
+}
 export const farmers = Router();
 
 farmers.get('/farmers', async (req, res) => {
@@ -45,7 +58,7 @@ farmers.get('/farmers/:id', async (req, res) => {
 farmers.post('/farmers', async (req, res) => {
   need(req.body, ['code', 'name']);
   try {
-    res.status(201).json(await insert('farmers', pick(req.body, FIELDS)));
+    res.status(201).json(await insert('farmers', farmerData(req.body)));
   } catch (e) {
     if (e.code === '23505') throw new HttpError(400, 'This farmer code is already used');
     throw e;
@@ -53,7 +66,7 @@ farmers.post('/farmers', async (req, res) => {
 });
 
 farmers.put('/farmers/:id', async (req, res) => {
-  const data = pick(req.body, FIELDS);
+  const data = farmerData(req.body);
   if (req.user.role !== 'owner') delete data.opening_balance;
   res.json(await update('farmers', req.params.id, data));
 });
@@ -69,7 +82,7 @@ farmers.post('/farmers/import', ownerOnly, async (req, res) => {
   let added = 0, updated = 0, skipped = 0;
   await tx(async (db) => {
     for (const raw of list) {
-      const f = pick(raw, FIELDS);
+      const f = farmerData(raw);
       if (!f.code || !f.name) { skipped++; continue; }
       const { rows } = await db.query('SELECT id FROM farmers WHERE code=$1', [f.code]);
       if (!rows[0]) { await insert('farmers', f, db); added++; }
