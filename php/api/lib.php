@@ -111,6 +111,64 @@ function tx(callable $fn) {
     }
 }
 
+// Tables and default settings for a new, empty database (the main farm or a new farm).
+function create_schema(): void {
+    run_schema_file();
+    ensure_can_column();
+    q('INSERT IGNORE INTO settings(`key`, value) VALUES ($1, $2)', ['schema_version', (string)SCHEMA_VERSION]);
+    $defaults = ['centre_name' => 'My Dairy Collection Centre', 'centre_address' => '', 'centre_phone' => '',
+        'payment_cycle_days' => 10, 'default_snf' => 8.5, 'sms_enabled' => false];
+    foreach ($defaults as $k => $v) q('INSERT IGNORE INTO settings(`key`, value) VALUES ($1, $2)', [$k, json_encode($v)]);
+}
+
+// ---------- Many farms ----------
+// Every farm has its own MySQL database, so one farm's users can never read another farm's data.
+// The main database (config db_name) is farm 1 and also holds the list of farms.
+function master_db(): string { return config()['db_name']; }
+
+function use_db(string $name): void {
+    static $current = null;
+    if ($current === $name) return;
+    db()->exec('USE `' . str_replace('`', '', $name) . '`');
+    $current = $name;
+}
+
+function ensure_farms(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    use_db(master_db());
+    try { db()->query('SELECT 1 FROM farms LIMIT 1'); return; } catch (PDOException $e) { /* create below */ }
+    db()->exec("CREATE TABLE IF NOT EXISTS farms (
+      id INT AUTO_INCREMENT PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE, name VARCHAR(100) NOT NULL,
+      db_name VARCHAR(64) NOT NULL UNIQUE, active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+    $s = q1("SELECT value FROM settings WHERE `key`='centre_name'");
+    q("INSERT IGNORE INTO farms(id, code, name, db_name) VALUES (1, 'main', $1, $2)", [$s ? json_decode($s['value'], true) : 'Main farm', master_db()]);
+    if (!q("SHOW COLUMNS FROM users LIKE 'is_super'")['rows']) db()->exec('ALTER TABLE users ADD COLUMN is_super BOOLEAN NOT NULL DEFAULT FALSE');
+    if (!q1('SELECT id FROM users WHERE is_super')) q("UPDATE users SET is_super=TRUE WHERE id=(SELECT id FROM (SELECT min(id) AS id FROM users WHERE role='owner') x)");
+}
+
+function farm_by(string $col, $val): ?array {
+    use_db(master_db());
+    return q1("SELECT * FROM farms WHERE $col=\$1", [$val]);
+}
+
+// Switch this request to a farm's database (and upgrade it if the app was updated).
+function enter_farm(array $farm): void {
+    if (!$farm['active']) throw new HttpError(401, 'This farm is switched off. Ask the administrator.');
+    use_db($farm['db_name']);
+    $GLOBALS['FARM'] = $farm;
+    if ($farm['db_name'] !== master_db()) migrate();
+}
+
+function current_farm(): array { return $GLOBALS['FARM'] ?? ['id' => 1, 'code' => 'main', 'name' => '', 'db_name' => master_db()]; }
+
+function super_only(): void {
+    $u = current_user();
+    if (empty($u['super']) || (int)($u['farm'] ?? 1) !== 1) throw new HttpError(403, 'Only the main administrator can manage farms');
+}
+
 function migrate(): void {
     try {
         db()->query('SELECT 1 FROM users LIMIT 1');
@@ -119,12 +177,7 @@ function migrate(): void {
     } catch (PDOException $e) {
         // tables missing: create them
     }
-    run_schema_file();
-    ensure_can_column();
-    q('INSERT IGNORE INTO settings(`key`, value) VALUES ($1, $2)', ['schema_version', (string)SCHEMA_VERSION]);
-    $defaults = ['centre_name' => 'My Dairy Collection Centre', 'centre_address' => '', 'centre_phone' => '',
-        'payment_cycle_days' => 10, 'default_snf' => 8.5, 'sms_enabled' => false];
-    foreach ($defaults as $k => $v) q('INSERT IGNORE INTO settings(`key`, value) VALUES ($1, $2)', [$k, json_encode($v)]);
+    create_schema();
     if ((int)q1('SELECT count(*) AS n FROM users')['n'] === 0) {
         $pw = config()['admin_password'] ?? 'admin123';
         q("INSERT INTO users(name, username, password_hash, role) VALUES ('Owner', 'admin', $1, 'owner')", [password_hash($pw, PASSWORD_BCRYPT)]);
@@ -192,7 +245,9 @@ function b64u_dec(string $s): string { return base64_decode(strtr($s, '-_', '+/'
 
 function sign_token(array $u): string {
     $head = b64u(json_encode(['alg' => 'HS256', 'typ' => 'JWT']));
-    $pay = b64u(json_encode(['id' => (int)$u['id'], 'name' => $u['name'], 'role' => $u['role'], 'exp' => time() + 30 * 86400]));
+    $farm = current_farm();
+    $pay = b64u(json_encode(['id' => (int)$u['id'], 'name' => $u['name'], 'role' => $u['role'], 'farm' => (int)$farm['id'],
+        'super' => (int)$farm['id'] === 1 && !empty($u['is_super']), 'exp' => time() + 30 * 86400]));
     $sig = b64u(hash_hmac('sha256', "$head.$pay", config()['jwt_secret'], true));
     return "$head.$pay.$sig";
 }
@@ -207,7 +262,12 @@ function current_user(): array {
         [$head, $pay, $sig] = $parts;
         $ok = hash_equals(b64u(hash_hmac('sha256', "$head.$pay", config()['jwt_secret'], true)), $sig);
         $data = json_decode(b64u_dec($pay), true);
-        if ($ok && $data && ($data['exp'] ?? 0) > time()) return $user = $data;
+        if ($ok && $data && ($data['exp'] ?? 0) > time()) {
+            $farm = farm_by('id', (int)($data['farm'] ?? 1));
+            if (!$farm) throw new HttpError(401, 'Please log in again');
+            enter_farm($farm);
+            return $user = $data;
+        }
     }
     throw new HttpError(401, 'Please log in again');
 }

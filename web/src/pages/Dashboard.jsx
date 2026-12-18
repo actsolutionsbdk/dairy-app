@@ -1,18 +1,21 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useT } from '../i18n.jsx';
 import { Card, Table, useLoad } from '../ui.jsx';
 import { rs, num, fmtDate } from '../util.js';
 
+// Tap a day's bar to open that day's milk entries (Reports > Daily sheet).
 function Bars({ data }) {
+  const nav = useNavigate();
   if (!data?.length) return null;
   const max = Math.max(...data.map((d) => d.qty), 1);
   return (
     <div className="bars" role="img" aria-label="Milk collected per day">
       {data.map((d) => (
-        <div key={d.date} className="bar" title={`${fmtDate(d.date)}: ${num(d.qty)} L`}>
+        <button key={d.date} type="button" className="bar" title={`${fmtDate(d.date)}: ${num(d.qty)} L`}
+          aria-label={`${fmtDate(d.date)}: ${num(d.qty)} L`} onClick={() => nav(`/reports?kind=daily&date=${d.date}`)}>
           <div style={{ height: `${(d.qty / max) * 100}%` }} />
           <span>{d.date.slice(8)}</span>
-        </div>
+        </button>
       ))}
     </div>
   );

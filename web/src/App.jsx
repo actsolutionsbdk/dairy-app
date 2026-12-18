@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
-import { getSession, setSession } from './api.js';
+import { getSession, setSession, warmCache } from './api.js';
+import { startAutoSync, getQueue, clearCache } from './offline.js';
+import SyncBadge from './SyncBadge.jsx';
 import { useT, LANGS } from './i18n.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -16,6 +18,7 @@ import Sales from './pages/Sales.jsx';
 import Reports from './pages/Reports.jsx';
 import Settings from './pages/Settings.jsx';
 import Cans from './pages/Cans.jsx';
+import Farms from './pages/Farms.jsx';
 
 const NAV = [
   ['/', 'Dashboard', '📊'],
@@ -29,13 +32,17 @@ const NAV = [
   ['/rates', 'Rate chart', '📋'],
   ['/reports', 'Reports', '📈'],
   ['/settings', 'Settings', '⚙️'],
+  ['/farms', 'Farms', '🏢', 'super'],
 ];
+
+const BOTTOM = [['/', 'Home', '🏠'], ['/collection', 'Milk entry', '🥛'], ['/farmers', 'Farmers', '👨‍🌾'], ['/reports', 'Reports', '📈']];
 
 export default function App() {
   const [session, setS] = useState(getSession());
   const [menuOpen, setMenuOpen] = useState(false);
   const { t, lang, setLang } = useT();
   const nav = useNavigate();
+  useEffect(() => { if (session) { startAutoSync(); warmCache(); } }, [session]);
 
   if (!session) {
     return (
@@ -45,14 +52,23 @@ export default function App() {
     );
   }
   const isOwner = session.user.role === 'owner';
-  const logout = () => { setSession(null); setS(null); };
+  const isSuper = !!session.user.super;
+  const farmName = session.farm?.name || '';
+  const allowed = (n) => !n[3] || (n[3] === 'super' ? isSuper : isOwner);
+  const logout = () => {
+    const n = getQueue().length;
+    if (n && !confirm(`${n} ${t('milk entries are not sent to the server yet. Log out anyway? They stay on this device and are sent after you log in again.')}`)) return;
+    clearCache();
+    setSession(null); setS(null);
+  };
 
   return (
     <div className="app">
       <header className="topbar">
         <button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu">☰</button>
-        <strong>🥛 {t('Dairy Centre')}</strong>
+        <strong className="brand">🥛 {t('Dairy Centre')}{farmName && <small className="farm-name">{farmName}</small>}</strong>
         <span className="spacer" />
+        <SyncBadge />
         <select className="lang" value={lang} onChange={(e) => setLang(e.target.value)}>
           {LANGS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
@@ -60,11 +76,25 @@ export default function App() {
         <button className="link" onClick={logout}>{t('Log out')}</button>
       </header>
       <nav className={'sidebar' + (menuOpen ? ' open' : '')} onClick={() => setMenuOpen(false)}>
-        {NAV.filter((n) => !n[3] || isOwner).map(([to, label, icon]) => (
+        <div className="drawer-head">
+          <b>🥛 {t('Dairy Centre')}</b>
+          <span>{session.user.name}{farmName ? ' · ' + farmName : ''}</span>
+        </div>
+        {NAV.filter(allowed).map(([to, label, icon]) => (
           <NavLink key={to} to={to} end={to === '/'}>
             <span className="icon">{icon}</span> {t(label)}
           </NavLink>
         ))}
+        <button className="drawer-logout" onClick={logout}>🚪 {t('Log out')}</button>
+      </nav>
+      {menuOpen && <div className="backdrop" onClick={() => setMenuOpen(false)} />}
+      <nav className="bottom-nav">
+        {BOTTOM.map(([to, label, icon]) => (
+          <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenuOpen(false)}>
+            <span>{icon}</span>{t(label)}
+          </NavLink>
+        ))}
+        <button className={menuOpen ? 'on' : ''} onClick={() => setMenuOpen(!menuOpen)}><span>☰</span>{t('More')}</button>
       </nav>
       <main className="content">
         <Routes>
@@ -81,6 +111,7 @@ export default function App() {
           <Route path="/settings" element={<Settings isOwner={isOwner} />} />
           {isOwner && <Route path="/payments" element={<Payments />} />}
           {isOwner && <Route path="/sales" element={<Sales />} />}
+          {isSuper && <Route path="/farms" element={<Farms />} />}
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

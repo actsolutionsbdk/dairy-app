@@ -9,6 +9,7 @@ import { milk } from './routes/milk.js';
 import { money } from './routes/money.js';
 import { cattle } from './routes/cattle.js';
 import { reports } from './routes/reports.js';
+import { farms } from './routes/farms.js';
 
 export function createApp() {
   const app = express();
@@ -22,7 +23,7 @@ export function createApp() {
   });
   app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api', publicRouter);
-  app.use('/api', requireAuth, core, farmers, milk, money, cattle, reports);
+  app.use('/api', requireAuth, core, farms, farmers, milk, money, cattle, reports);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   // Serve the built web app if present.

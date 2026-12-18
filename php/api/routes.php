@@ -23,9 +23,112 @@ route('GET', '/health', function () {
 
 route('POST', '/login', function () {
     $b = body();
+    $code = strtolower(trim((string)($b['farm'] ?? '')));
+    $farm = farm_by('code', $code === '' ? 'main' : $code);
+    if (!$farm) throw new HttpError(401, 'No farm with this code');
+    enter_farm($farm);
     $u = q1('SELECT * FROM users WHERE username=$1 AND active', [strtolower(trim((string)($b['username'] ?? '')))]);
     if (!$u || !password_verify((string)($b['password'] ?? ''), $u['password_hash'])) throw new HttpError(401, 'Wrong username or password');
-    return ok(['token' => sign_token($u), 'user' => ['id' => $u['id'], 'name' => $u['name'], 'role' => $u['role'], 'username' => $u['username']]]);
+    $super = (int)$farm['id'] === 1 && !empty($u['is_super']);
+    return ok(['token' => sign_token($u), 'user' => ['id' => $u['id'], 'name' => $u['name'], 'role' => $u['role'], 'username' => $u['username'], 'super' => $super],
+        'farm' => ['id' => (int)$farm['id'], 'code' => $farm['code'], 'name' => $farm['name']]]);
+});
+
+// ======================= Farms (main administrator only) =======================
+function farm_code(string $c): string {
+    $c = strtolower(trim($c));
+    if (!preg_match('/^[a-z0-9]{2,20}$/', $c)) throw new HttpError(400, 'Farm code: 2 to 20 letters or numbers, no spaces');
+    return $c;
+}
+
+route('GET', '/farms', function () {
+    super_only();
+    $farms = q('SELECT id, code, name, db_name, active, created_at FROM farms ORDER BY id')['rows'];
+    foreach ($farms as &$f) {
+        try {
+            $db = '`' . str_replace('`', '', $f['db_name']) . '`';
+            $f['farmers'] = (int)q1("SELECT count(*) AS n FROM $db.farmers WHERE active")['n'];
+            $f['users'] = (int)q1("SELECT count(*) AS n FROM $db.users WHERE active")['n'];
+            $f['last_entry'] = q1("SELECT max(date) AS d FROM $db.collections")['d'];
+        } catch (Throwable $e) { $f['farmers'] = null; }
+        unset($f['db_name']);
+    }
+    return ok($farms);
+});
+
+route('POST', '/farms', function () {
+    super_only();
+    $b = body();
+    need($b, ['code', 'name', 'owner_username', 'owner_password']);
+    $code = farm_code((string)$b['code']);
+    if ($code === 'main' || farm_by('code', $code)) throw new HttpError(400, 'This farm code is already used');
+    if (strlen((string)$b['owner_password']) < 4) throw new HttpError(400, 'Owner password must be at least 4 characters');
+    $dbName = master_db() . '_' . $code;
+    try {
+        db()->exec("CREATE DATABASE IF NOT EXISTS `$dbName` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    } catch (PDOException $e) {
+        $root = (string)($b['mysql_root_password'] ?? '');
+        if ($root === '') throw new HttpError(400, 'NEEDS_ROOT: The app is not yet allowed to make new databases. Enter the MySQL root password once (the same one used in setup).');
+        grant_farm_databases($root, $dbName);
+    }
+    $farmerCount = 0;
+    use_db($dbName);
+    try {
+        create_schema();
+        q('INSERT INTO settings(`key`,value) VALUES ($1,$2) ON DUPLICATE KEY UPDATE value=VALUES(value)', ['centre_name', json_encode((string)$b['name'])]);
+        if (!q1('SELECT id FROM users WHERE username=$1', [strtolower(trim((string)$b['owner_username']))]))
+            insert('users', ['name' => trim((string)($b['owner_name'] ?? '')) ?: 'Owner', 'username' => strtolower(trim((string)$b['owner_username'])),
+                'role' => 'owner', 'password_hash' => password_hash((string)$b['owner_password'], PASSWORD_BCRYPT)]);
+    } finally {
+        use_db(master_db());
+    }
+    $f = insert('farms', ['code' => $code, 'name' => trim((string)$b['name']), 'db_name' => $dbName]);
+    unset($f['db_name']);
+    return ok($f, 201);
+});
+
+// With the MySQL root password: create the database and let the app's MySQL user manage all farm databases.
+function grant_farm_databases(string $rootPw, string $dbName): void {
+    $c = config();
+    try {
+        $root = new PDO("mysql:host={$c['db_host']};port={$c['db_port']};charset=utf8mb4", 'root', $rootPw,
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    } catch (PDOException $e) {
+        throw new HttpError(400, 'NEEDS_ROOT: MySQL root password is not correct.');
+    }
+    $root->exec("CREATE DATABASE IF NOT EXISTS `$dbName` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $pattern = str_replace('_', '\\_', master_db()) . '\\_%';
+    $hosts = $root->prepare('SELECT host FROM mysql.user WHERE user=?');
+    $hosts->execute([$c['db_user']]);
+    foreach ($hosts->fetchAll(PDO::FETCH_COLUMN) as $h) {
+        $root->exec("GRANT ALL PRIVILEGES ON `$pattern`.* TO " . $root->quote($c['db_user']) . '@' . $root->quote($h));
+    }
+    $root->exec('FLUSH PRIVILEGES');
+}
+
+route('PUT', '/farms/:id', function ($p) {
+    super_only();
+    $f = q1('SELECT * FROM farms WHERE id=$1', [$p['id']]);
+    if (!$f) throw new HttpError(404, 'Not found');
+    $b = body();
+    $data = [];
+    if (isset($b['name']) && trim((string)$b['name']) !== '') $data['name'] = trim((string)$b['name']);
+    if (array_key_exists('active', $b)) {
+        if ((int)$f['id'] === 1 && !$b['active']) throw new HttpError(400, 'The main farm cannot be switched off');
+        $data['active'] = (bool)$b['active'];
+    }
+    if ($data) update_row('farms', $p['id'], $data);
+    // Reset a farm user's password (for an owner who forgot it).
+    if (!empty($b['reset_username']) && !empty($b['reset_password'])) {
+        if (strlen((string)$b['reset_password']) < 4) throw new HttpError(400, 'Password must be at least 4 characters');
+        use_db($f['db_name']);
+        try {
+            $n = q('UPDATE users SET password_hash=$1, active=TRUE WHERE username=$2', [password_hash((string)$b['reset_password'], PASSWORD_BCRYPT), strtolower(trim((string)$b['reset_username']))])['rowCount'];
+        } finally { use_db(master_db()); }
+        if (!$n) throw new HttpError(400, 'No user with this username in that farm');
+    }
+    $f = q1('SELECT id, code, name, active, created_at FROM farms WHERE id=$1', [$p['id']]);
+    return ok($f);
 });
 
 route('GET', '/me', fn() => ok(current_user()));
@@ -705,6 +808,51 @@ route('GET', '/reports/farmers', function () {
       LEFT JOIN (SELECT farmer_id, sum(amount) AS amount FROM payments WHERE date BETWEEN $1 AND $2 GROUP BY farmer_id) p ON p.farmer_id=f.id
       WHERE f.active OR c.qty IS NOT NULL ORDER BY f.code', [$_GET['from'], $_GET['to']])['rows'];
     return csv_or_json("farmers-{$_GET['from']}-to-{$_GET['to']}", $rows);
+});
+
+// 10-day (or any short period) register: every farmer, milk per day, totals, deductions and net amount.
+route('GET', '/reports/period', function () {
+    current_user();
+    need($_GET, ['from', 'to']);
+    $from = $_GET['from'];
+    $dates = [];
+    $d = strtotime($from . ' 00:00:00 UTC'); $last = strtotime($_GET['to'] . ' 00:00:00 UTC');
+    if ($d === false || $last === false) throw new HttpError(400, 'Choose a period of 1 to 31 days');
+    for (; $d <= $last && count($dates) < 31; $d += 86400) $dates[] = gmdate('Y-m-d', $d);
+    if (!$dates) throw new HttpError(400, 'Choose a period of 1 to 31 days');
+    $end = end($dates);
+    $rows = q('SELECT f.id AS farmer_id, f.code, f.name, f.village, f.account_holder, f.bank_name, f.bank_account, f.ifsc,
+        COALESCE(c.qty,0) AS qty, c.avg_fat, c.avg_snf, COALESCE(c.amount,0) AS milk_amount,
+        COALESCE(fi.amount,0) AS feed_amount, COALESCE(a.amount,0) AS advance_amount
+      FROM farmers f
+      LEFT JOIN (SELECT farmer_id, sum(qty) AS qty, sum(amount) AS amount,
+                   round(sum(qty*fat)/NULLIF(sum(qty),0),2) AS avg_fat, round(sum(qty*snf)/NULLIF(sum(qty),0),2) AS avg_snf
+                 FROM collections WHERE date BETWEEN $1 AND $2 GROUP BY farmer_id) c ON c.farmer_id=f.id
+      LEFT JOIN (SELECT farmer_id, sum(amount) AS amount FROM feed_issues WHERE date BETWEEN $1 AND $2 GROUP BY farmer_id) fi ON fi.farmer_id=f.id
+      LEFT JOIN (SELECT farmer_id, sum(amount) AS amount FROM advances WHERE date BETWEEN $1 AND $2 GROUP BY farmer_id) a ON a.farmer_id=f.id
+      WHERE c.qty IS NOT NULL OR fi.amount IS NOT NULL OR a.amount IS NOT NULL OR f.active ORDER BY f.code', [$from, $end])['rows'];
+    $byFarmer = [];
+    foreach (q('SELECT farmer_id, date, sum(qty) AS qty, sum(amount) AS amount FROM collections WHERE date BETWEEN $1 AND $2 GROUP BY farmer_id, date', [$from, $end])['rows'] as $r)
+        $byFarmer[$r['farmer_id']][$r['date']] = ['qty' => (float)$r['qty'], 'amount' => (float)$r['amount']];
+    foreach ($rows as &$r) {
+        $r['days'] = (object)($byFarmer[$r['farmer_id']] ?? []);
+        $r['net'] = round($r['milk_amount'] - $r['feed_amount'] - $r['advance_amount'], 2);
+    }
+    unset($r);
+    if (($_GET['format'] ?? '') === 'csv') {
+        $flat = [];
+        foreach ($rows as $r) {
+            $o = ['code' => $r['code'], 'name' => $r['name']];
+            foreach ($dates as $dt) $o[substr($dt, 8) . '/' . substr($dt, 5, 2)] = $byFarmer[$r['farmer_id']][$dt]['amount'] ?? '';
+            $o += ['litres' => $r['qty'], 'avg_fat' => $r['avg_fat'], 'avg_snf' => $r['avg_snf'], 'milk_amount' => $r['milk_amount'],
+                'feed' => $r['feed_amount'], 'advance' => $r['advance_amount'], 'net_amount' => $r['net'],
+                'account_holder' => $r['account_holder'] ?: $r['name'], 'bank' => $r['bank_name'], 'account_no' => $r['bank_account'], 'ifsc' => $r['ifsc']];
+            $flat[] = $o;
+        }
+        send_csv("10-day-$from-to-$end", $flat);
+        return null;
+    }
+    return ok(['from' => $from, 'to' => $end, 'dates' => $dates, 'rows' => $rows]);
 });
 
 route('GET', '/reports/summary', function () {
