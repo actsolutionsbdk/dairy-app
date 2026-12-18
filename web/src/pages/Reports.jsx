@@ -1,164 +1,358 @@
 import { useState } from 'react';
 import { downloadUrl } from '../api.js';
 import { useT } from '../i18n.jsx';
-import { Card, Field, Input, Select, Table, useLoad, sum } from '../ui.jsx';
+import { Card, Field, Input, Table, useLoad, sum } from '../ui.jsx';
 import { rs, num, today, addDays, fmtDate } from '../util.js';
 import { printHtml, esc } from '../print.js';
 
 const tableHtml = (cols, rows) => `<table><tr>${cols.map((c) => `<th class="${c.num ? 'num' : ''}">${c.label}</th>`).join('')}</tr>
   ${rows.map((r) => `<tr>${cols.map((c) => `<td class="${c.num ? 'num' : ''}">${esc(c.text ? c.text(r) : r[c.key])}</td>`).join('')}</tr>`).join('')}</table>`;
 
+const pad = (n) => String(n).padStart(2, '0');
+const lastDayOf = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+const shortDate = (s) => { const d = new Date(s + 'T00:00:00Z'); return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
+const weekday = (s) => new Date(s + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'UTC' });
+
+// The 10-day period (1-10, 11-20, 21-end) that contains a date.
+function tenDay(date) {
+  const ym = date.slice(0, 7);
+  const d = +date.slice(8);
+  const part = d <= 10 ? 1 : d <= 20 ? 2 : 3;
+  return { part, from: `${ym}-${pad(part * 10 - 9)}`, to: `${ym}-${part === 3 ? lastDayOf(ym) : pad(part * 10)}` };
+}
+const monthOf = (date) => ({ from: date.slice(0, 7) + '-01', to: date.slice(0, 7) + '-' + lastDayOf(date.slice(0, 7)) });
+
+const TABS = [
+  ['period', '🗓️', '10-day farmer report', 'Milk amount per day for each farmer'],
+  ['farmers', '👨‍🌾', 'Farmer-wise', 'Totals for each farmer in any period'],
+  ['daily', '🥛', 'Daily sheet', 'All milk entries of one day'],
+  ['summary', '💹', 'Profit & loss', 'Income, costs and profit', 'owner'],
+];
+
 export default function Reports({ isOwner }) {
   const { t } = useT();
-  const [kind, setKind] = useState('period');
-  const [date, setDate] = useState(today());
-  const [shift, setShift] = useState('');
-  const [from, setFrom] = useState(addDays(today(), -9));
-  const [to, setTo] = useState(today());
+  const [kind, setKindState] = useState(() => localStorage.getItem('dairy.report') || 'period');
+  const setKind = (k) => { setKindState(k); localStorage.setItem('dairy.report', k); };
   const [settings] = useLoad('/settings');
-  const path = kind === 'daily' ? `/reports/daily?date=${date}${shift ? '&shift=' + shift : ''}` : kind === 'farmers' ? `/reports/farmers?from=${from}&to=${to}` : `/reports/summary?from=${from}&to=${to}`;
-  const [data] = useLoad(kind === 'period' ? null : path);
-
-  const dailyCols = [
-    { key: 'code', label: t('Code') }, { key: 'name', label: t('Name') },
-    { key: 'shift', label: t('Shift') }, { key: 'milk_type', label: t('Milk type') },
-    { key: 'qty', label: t('Litres'), num: true }, { key: 'fat', label: t('Fat'), num: true }, { key: 'snf', label: t('SNF'), num: true },
-    { key: 'rate', label: t('Rate'), num: true }, { key: 'amount', label: t('Amount'), num: true, render: (r) => rs(r.amount), text: (r) => rs(r.amount) },
-  ];
-  const farmerCols = [
-    { key: 'code', label: t('Code') }, { key: 'name', label: t('Name') }, { key: 'days', label: t('days'), num: true },
-    { key: 'qty', label: t('Litres'), num: true, render: (r) => num(r.qty), text: (r) => num(r.qty) },
-    { key: 'avg_fat', label: t('Avg fat'), num: true }, { key: 'avg_snf', label: t('Avg SNF'), num: true },
-    { key: 'milk_amount', label: t('Milk'), num: true, render: (r) => rs(r.milk_amount), text: (r) => rs(r.milk_amount) },
-    { key: 'feed_amount', label: t('Feed'), num: true, render: (r) => rs(r.feed_amount), text: (r) => rs(r.feed_amount) },
-    { key: 'advance_amount', label: t('Advance'), num: true, render: (r) => rs(r.advance_amount), text: (r) => rs(r.advance_amount) },
-    { key: 'paid', label: t('Paid'), num: true, render: (r) => rs(r.paid), text: (r) => rs(r.paid) },
-  ];
-  const cols = kind === 'daily' ? dailyCols : farmerCols;
-  const title = kind === 'daily' ? `${t('Daily sheet')} ${date}` : `${t('Farmer-wise')} ${from} – ${to}`;
+  const tabs = TABS.filter((x) => !x[4] || isOwner);
+  const current = tabs.find((x) => x[0] === kind) ? kind : 'period';
 
   return (
-    <Card title={t('Reports')}>
-      <div className="row">
-        <Field label=""><Select value={kind} onChange={setKind} options={[['period', t('10-day farmer report')], ['farmers', t('Farmer-wise')], ['daily', t('Daily sheet')], ...(isOwner ? [['summary', t('Profit & loss')]] : [])]} /></Field>
-        {kind === 'period' ? null : kind === 'daily' ? (
-          <>
-            <Field label={t('Date')}><Input type="date" value={date} onChange={setDate} /></Field>
-            <Field label={t('Shift')}><Select value={shift} onChange={setShift} options={[['', t('Both')], ['M', t('Morning')], ['E', t('Evening')]]} /></Field>
-          </>
-        ) : (
-          <>
-            <Field label={t('From')}><Input type="date" value={from} onChange={setFrom} /></Field>
-            <Field label={t('To')}><Input type="date" value={to} onChange={setTo} /></Field>
-          </>
-        )}
+    <>
+      <div className="report-tabs">
+        {tabs.map(([k, icon, label, desc]) => (
+          <button key={k} className={current === k ? 'on' : ''} onClick={() => setKind(k)}>
+            <span className="ri">{icon}</span>
+            <span><b>{t(label)}</b><small>{t(desc)}</small></span>
+          </button>
+        ))}
       </div>
-      {kind === 'period' && <PeriodReport settings={settings} />}
-      {kind !== 'summary' && kind !== 'period' && Array.isArray(data) && (
+      {current === 'period' && <PeriodReport settings={settings} />}
+      {current === 'farmers' && <FarmerReport settings={settings} />}
+      {current === 'daily' && <DailyReport settings={settings} />}
+      {current === 'summary' && <SummaryReport />}
+    </>
+  );
+}
+
+// ---------- small shared pieces ----------
+function Stepper({ label, onPrev, onNext, nextDisabled }) {
+  return (
+    <div className="stepper">
+      <button onClick={onPrev} aria-label="Previous">◀</button>
+      <b>{label}</b>
+      <button onClick={onNext} disabled={nextDisabled} aria-label="Next">▶</button>
+    </div>
+  );
+}
+
+function Chips({ value, options, onChange }) {
+  return (
+    <div className="chips">
+      {options.map(([k, l]) => <button key={k} className={value === k ? 'on' : ''} onClick={() => onChange(k)}>{l}</button>)}
+    </div>
+  );
+}
+
+function Search({ value, onChange }) {
+  const { t } = useT();
+  return (
+    <label className="search">
+      <span>🔍</span>
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={t('Search farmer: code / name')} />
+      {value && <button className="link" onClick={() => onChange('')}>✕</button>}
+    </label>
+  );
+}
+
+const matchFarmer = (q) => (r) => {
+  if (!q) return true;
+  const s = q.trim().toLowerCase();
+  return String(r.code).startsWith(s) || String(r.name || '').toLowerCase().includes(s);
+};
+
+function Toolbar({ csv, onPrint, children }) {
+  const { t } = useT();
+  return (
+    <div className="report-toolbar">
+      <div className="grow">{children}</div>
+      {csv && <a className="btn" href={csv}>📥 {t('Excel')}</a>}
+      {onPrint && <button className="primary" onClick={onPrint}>🖨 {t('Print')}</button>}
+    </div>
+  );
+}
+
+function Tiles({ items }) {
+  return (
+    <div className="tiles report-tiles">
+      {items.map(([label, value, color, sub]) => (
+        <div key={label} className={'tile ' + (color || '')}><span>{label}</span><b>{value}</b>{sub && <small>{sub}</small>}</div>
+      ))}
+    </div>
+  );
+}
+
+function Empty({ text }) {
+  return <div className="empty">📭 <p>{text}</p></div>;
+}
+
+// Range picker for farmer-wise and profit reports: quick choices plus custom dates.
+function useRange() {
+  const now = today();
+  const [mode, setMode] = useState('ten');
+  const [custom, setCustom] = useState({ from: addDays(now, -9), to: now });
+  const prevTen = tenDay(addDays(tenDay(now).from, -1));
+  const prevMonth = monthOf(addDays(monthOf(now).from, -1));
+  const range = mode === 'ten' ? tenDay(now) : mode === 'lastten' ? prevTen : mode === 'month' ? monthOf(now)
+    : mode === 'lastmonth' ? prevMonth : custom;
+  return { mode, setMode, range, custom, setCustom };
+}
+
+function RangePicker({ r }) {
+  const { t } = useT();
+  return (
+    <>
+      <Chips value={r.mode} onChange={r.setMode} options={[
+        ['ten', t('This 10 days')], ['lastten', t('Last 10 days')], ['month', t('This month')], ['lastmonth', t('Last month')], ['custom', t('Choose dates')],
+      ]} />
+      {r.mode === 'custom' ? (
+        <div className="row">
+          <Field label={t('From')}><Input type="date" value={r.custom.from} onChange={(v) => r.setCustom({ ...r.custom, from: v })} /></Field>
+          <Field label={t('To')}><Input type="date" value={r.custom.to} onChange={(v) => r.setCustom({ ...r.custom, to: v })} /></Field>
+        </div>
+      ) : <p className="range-label">📅 {fmtDate(r.range.from)} → {fmtDate(r.range.to)}</p>}
+    </>
+  );
+}
+
+// ---------- 10-day register ----------
+function PeriodReport({ settings }) {
+  const { t } = useT();
+  const now = today();
+  const [anchor, setAnchor] = useState(now);
+  const [show, setShow] = useState('amount');
+  const [q, setQ] = useState('');
+  const { from, to } = tenDay(anchor);
+  const path = `/reports/period?from=${from}&to=${to}`;
+  const [data, , error] = useLoad(path);
+  const all = data?.rows?.filter((r) => r.qty || r.feed_amount || r.advance_amount);
+  const rows = all?.filter(matchFarmer(q));
+  const dates = data && data.from === from ? data.dates : [];
+  const isCurrent = from === tenDay(now).from;
+  const cell = (r, d) => { const v = r.days[d]; return v ? (show === 'amount' ? num(v.amount, 0) : num(v.qty)) : ''; };
+  const dayTotal = (d) => sum((rows || []).map((r) => r.days[d] || {}), show === 'amount' ? 'amount' : 'qty');
+  const cols = [
+    { key: 'code', label: t('Code') },
+    { key: 'name', label: t('Name'), render: (r) => <span className="who">{r.name}{r.village && <small>{r.village}</small>}</span> },
+    ...dates.map((d) => ({
+      key: d, label: <span className="dayhead">{d.slice(8)}<small>{weekday(d)}</small></span>, num: true,
+      render: (r) => cell(r, d) || <span className="nil">–</span>, text: (r) => cell(r, d),
+    })),
+    { key: 'qty', label: t('Litres'), num: true, render: (r) => <b>{num(r.qty)}</b>, text: (r) => num(r.qty) },
+    { key: 'avg_fat', label: t('Fat'), num: true }, { key: 'avg_snf', label: t('SNF'), num: true },
+    { key: 'milk_amount', label: t('Milk'), num: true, render: (r) => rs(r.milk_amount), text: (r) => rs(r.milk_amount) },
+    { key: 'deduct', label: t('Feed + advance'), num: true,
+      render: (r) => (r.feed_amount + r.advance_amount ? <span className="danger">−{rs(r.feed_amount + r.advance_amount)}</span> : <span className="nil">–</span>),
+      text: (r) => (r.feed_amount + r.advance_amount ? '-' + rs(r.feed_amount + r.advance_amount) : '') },
+    { key: 'net', label: t('Net amount'), num: true, render: (r) => <span className={'net' + (r.net < 0 ? ' neg' : '')}>{rs(r.net)}</span>, text: (r) => rs(r.net) },
+  ];
+  const foot = {
+    name: `${t('Total')} (${rows?.length || 0})`, qty: num(sum(rows, 'qty')), milk_amount: rs(sum(rows, 'milk_amount')),
+    deduct: rs(sum(rows, 'feed_amount') + sum(rows, 'advance_amount')), net: rs(sum(rows, 'net')),
+    ...Object.fromEntries(dates.map((d) => [d, num(dayTotal(d), show === 'amount' ? 0 : 2)])),
+  };
+  const periodLabel = `${shortDate(from)} – ${shortDate(to)} ${from.slice(0, 4)}`;
+  const title = `${t('10-day farmer report')} ${fmtDate(from)} – ${fmtDate(to)}`;
+  const print = () => printHtml(title, `<style>@page{size:A4 landscape;margin:8mm} td,th{font-size:11px;padding:2px 3px}</style>
+    <h1>${esc(settings?.centre_name)}</h1><h2>${esc(title)} (${show === 'amount' ? '₹ per day' : 'litres per day'})</h2>
+    ${tableHtml(cols, rows || [])}
+    <table><tr class="total"><td>${t('Total')}: ${num(sum(rows, 'qty'))} L</td><td class="num">${t('Milk')} ${rs(sum(rows, 'milk_amount'))}</td>
+    <td class="num">${t('Feed + advance')} ${rs(sum(rows, 'feed_amount') + sum(rows, 'advance_amount'))}</td>
+    <td class="num">${t('Net amount')} ${rs(sum(rows, 'net'))}</td></tr></table>`);
+
+  return (
+    <Card>
+      <div className="period-head">
+        <Stepper label={periodLabel} onPrev={() => setAnchor(addDays(from, -1))} onNext={() => setAnchor(addDays(to, 1))} nextDisabled={isCurrent} />
+        {!isCurrent && <button className="link" onClick={() => setAnchor(now)}>{t('Back to current period')}</button>}
+        <span className="grow" />
+        <Chips value={show} onChange={setShow} options={[['amount', '₹ ' + t('Amount')], ['qty', '🥛 ' + t('Litres')]]} />
+      </div>
+      {error && <p className="danger">{error}</p>}
+      {all && (
         <>
-          <div className="row">
-            <a className="btn" href={downloadUrl(path + '&format=csv')}>⬇ {t('Download Excel (CSV)')}</a>
-            <button onClick={() => printHtml(title, `<h1>${esc(settings?.centre_name)}</h1><h2>${title}</h2>${tableHtml(cols, data)}
-              <p><b>${t('Total')}: ${num(sum(data, 'qty'))} L · ${rs(sum(data, kind === 'daily' ? 'amount' : 'milk_amount'))}</b></p>`)}>🖨 {t('Print')}</button>
-          </div>
-          <Table rows={data} cols={cols} foot={{ name: t('Total'), qty: num(sum(data, 'qty')), amount: rs(sum(data, 'amount')), milk_amount: rs(sum(data, 'milk_amount')), feed_amount: rs(sum(data, 'feed_amount')), advance_amount: rs(sum(data, 'advance_amount')), paid: rs(sum(data, 'paid')) }} />
-        </>
-      )}
-      {kind === 'summary' && data && !Array.isArray(data) && data.collected && (
-        <>
-          <div className="tiles">
-            <div className="tile"><span>{t('Milk collected')}</span><b>{num(data.collected.qty)} L</b></div>
-            <div className="tile"><span>{t('Milk sold')}</span><b>{num(data.sold.qty)} L</b></div>
-            <div className="tile"><span>{t('Milk not sold')}</span><b className={Math.abs(data.milk_gap_qty) > 0.02 * data.collected.qty ? 'danger' : ''}>{num(data.milk_gap_qty)} L</b></div>
-            <div className="tile"><span>{t('Profit')}</span><b className={data.profit < 0 ? 'danger' : 'good'}>{rs(data.profit)}</b></div>
-          </div>
-          <Table rows={[
-            { k: t('Milk sold'), v: data.sold.amount }, { k: t('Feed sales'), v: data.feed_sales },
-            { k: t('Paid to farmers (milk)'), v: -data.collected.amount }, { k: t('Feed purchases'), v: -data.feed_purchases },
-            { k: t('Expenses'), v: -data.expenses }, { k: t('Cattle costs'), v: -data.cattle_costs },
-          ]} cols={[{ key: 'k', label: '' }, { key: 'v', label: t('Amount'), num: true, render: (r) => <span className={r.v < 0 ? 'danger' : ''}>{rs(r.v)}</span> }]}
-            foot={{ k: t('Profit'), v: rs(data.profit) }} />
-          <p className="muted">Milk money still to receive from buyers: {rs(data.sold.amount - data.sold.received)}</p>
+          <Tiles items={[
+            [t('Farmers'), all.filter((r) => r.qty).length, 'c-blue'],
+            [t('Milk'), `${num(sum(all, 'qty'))} L`, 'c-teal', `${t('Avg per day')} ${num(sum(all, 'qty') / (dates.length || 1))} L`],
+            [t('Milk amount'), rs(sum(all, 'milk_amount')), 'c-amber'],
+            [t('Net amount'), rs(sum(all, 'net')), 'c-green', `${t('Feed + advance')} −${rs(sum(all, 'feed_amount') + sum(all, 'advance_amount'))}`],
+          ]} />
+          <Toolbar csv={downloadUrl(path + '&format=csv')} onPrint={print}><Search value={q} onChange={setQ} /></Toolbar>
+          {rows.length ? (
+            <div className="report-table period"><Table rows={rows} cols={cols} foot={foot} /></div>
+          ) : <Empty text={q ? t('No farmer found') : t('No milk entered in these days')} />}
+          <p className="muted note">ℹ️ {t('Net amount = milk − feed − advance in these days. Previous balance is not included; see Payments for the bill.')}</p>
         </>
       )}
     </Card>
   );
 }
 
-// 10-day register: every farmer with milk amount for each day, totals, feed/advance and net amount.
-function PeriodReport({ settings }) {
+// ---------- farmer-wise totals ----------
+function FarmerReport({ settings }) {
   const { t } = useT();
-  const now = today();
-  const [month, setMonth] = useState(now.slice(0, 7));
-  const [part, setPart] = useState(+now.slice(8) <= 10 ? 1 : +now.slice(8) <= 20 ? 2 : 3);
-  const [show, setShow] = useState('amount');
-  const [y, m] = month.split('-').map(Number);
-  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const from = `${month}-${String(part * 10 - 9).padStart(2, '0')}`;
-  const to = `${month}-${part === 3 ? lastDay : String(part * 10).padStart(2, '0')}`;
-  const path = `/reports/period?from=${from}&to=${to}`;
-  const [data] = useLoad(month ? path : null);
-  const rows = data?.rows?.filter((r) => r.qty || r.feed_amount || r.advance_amount);
-  const dates = data?.dates || [];
-  const cell = (r, d) => { const v = r.days[d]; return v ? (show === 'amount' ? num(v.amount) : num(v.qty)) : ''; };
-  const dayTotal = (d) => sum((rows || []).map((r) => r.days[d] || {}), show === 'amount' ? 'amount' : 'qty');
+  const r = useRange();
+  const [q, setQ] = useState('');
+  const path = `/reports/farmers?from=${r.range.from}&to=${r.range.to}`;
+  const [data] = useLoad(path);
+  const all = Array.isArray(data) ? data : null;
+  const rows = all?.filter(matchFarmer(q));
+  const money = (k) => ({ key: k, num: true, render: (x) => (x[k] ? rs(x[k]) : <span className="nil">–</span>), text: (x) => (x[k] ? rs(x[k]) : '') });
   const cols = [
-    { key: 'code', label: t('Code') }, { key: 'name', label: t('Name') },
-    ...dates.map((d) => ({ key: d, label: d.slice(8), num: true, render: (r) => cell(r, d), text: (r) => cell(r, d) })),
-    { key: 'qty', label: t('Litres'), num: true, render: (r) => num(r.qty), text: (r) => num(r.qty) },
+    { key: 'code', label: t('Code') },
+    { key: 'name', label: t('Name'), render: (x) => <span className="who">{x.name}{x.village && <small>{x.village}</small>}</span> },
+    { key: 'days', label: t('days'), num: true },
+    { key: 'qty', label: t('Litres'), num: true, render: (x) => <b>{num(x.qty)}</b>, text: (x) => num(x.qty) },
     { key: 'avg_fat', label: t('Avg fat'), num: true }, { key: 'avg_snf', label: t('Avg SNF'), num: true },
-    { key: 'milk_amount', label: t('Milk'), num: true, render: (r) => rs(r.milk_amount), text: (r) => rs(r.milk_amount) },
-    { key: 'feed_amount', label: t('Feed'), num: true, render: (r) => (r.feed_amount ? rs(r.feed_amount) : ''), text: (r) => (r.feed_amount ? rs(r.feed_amount) : '') },
-    { key: 'advance_amount', label: t('Advance'), num: true, render: (r) => (r.advance_amount ? rs(r.advance_amount) : ''), text: (r) => (r.advance_amount ? rs(r.advance_amount) : '') },
-    { key: 'net', label: t('Net amount'), num: true, render: (r) => <b className={r.net < 0 ? 'danger' : ''}>{rs(r.net)}</b>, text: (r) => rs(r.net) },
+    { ...money('milk_amount'), label: t('Milk') }, { ...money('feed_amount'), label: t('Feed') },
+    { ...money('advance_amount'), label: t('Advance') }, { ...money('paid'), label: t('Paid') },
   ];
-  const foot = {
-    name: t('Total'), qty: num(sum(rows, 'qty')), milk_amount: rs(sum(rows, 'milk_amount')), feed_amount: rs(sum(rows, 'feed_amount')),
-    advance_amount: rs(sum(rows, 'advance_amount')), net: rs(sum(rows, 'net')),
-    ...Object.fromEntries(dates.map((d) => [d, num(dayTotal(d))])),
-  };
-  const title = `${t('10-day farmer report')} ${fmtDate(from)} – ${fmtDate(to)}`;
-  const print = () => printHtml(title, `<style>@page{size:A4 landscape;margin:8mm} td,th{font-size:11px;padding:2px 3px}</style>
-    <h1>${esc(settings?.centre_name)}</h1><h2>${esc(title)} (${show === 'amount' ? '₹ per day' : 'litres per day'})</h2>
-    ${tableHtml(cols, rows)}
-    <table><tr class="total"><td>${t('Total')}: ${num(sum(rows, 'qty'))} L</td><td class="num">${t('Milk')} ${rs(sum(rows, 'milk_amount'))}</td>
-    <td class="num">${t('Feed')} ${rs(sum(rows, 'feed_amount'))}</td><td class="num">${t('Advance')} ${rs(sum(rows, 'advance_amount'))}</td>
-    <td class="num">${t('Net amount')} ${rs(sum(rows, 'net'))}</td></tr></table>`);
+  const title = `${t('Farmer-wise')} ${fmtDate(r.range.from)} – ${fmtDate(r.range.to)}`;
   return (
-    <>
-      <div className="row">
-        <Field label={t('Month')}><Input type="month" value={month} onChange={setMonth} /></Field>
-        <Field label={t('Days')}>
-          <div className="seg">
-            {[[1, '1–10'], [2, '11–20'], [3, `21–${lastDay || ''}`]].map(([k, l]) => (
-              <button key={k} className={part === k ? 'on' : ''} onClick={() => setPart(k)}>{l}</button>
-            ))}
-          </div>
-        </Field>
-        <Field label={t('Show per day')}>
-          <div className="seg">
-            {[['amount', '₹ ' + t('Amount')], ['qty', t('Litres')]].map(([k, l]) => (
-              <button key={k} className={show === k ? 'on' : ''} onClick={() => setShow(k)}>{l}</button>
-            ))}
-          </div>
-        </Field>
-      </div>
-      {rows && (
+    <Card>
+      <RangePicker r={r} />
+      {all && (
         <>
-          <div className="tiles">
-            <div className="tile"><span>{t('Farmers')}</span><b>{rows.filter((r) => r.qty).length}</b></div>
-            <div className="tile"><span>{t('Litres')}</span><b>{num(sum(rows, 'qty'))} L</b></div>
-            <div className="tile"><span>{t('Milk')}</span><b>{rs(sum(rows, 'milk_amount'))}</b></div>
-            <div className="tile"><span>{t('Net amount')}</span><b>{rs(sum(rows, 'net'))}</b></div>
-          </div>
-          <div className="row">
-            <a className="btn" href={downloadUrl(path + '&format=csv')}>⬇ {t('Download Excel (CSV)')}</a>
-            <button onClick={print}>🖨 {t('Print')}</button>
-          </div>
-          <div className="period-table"><Table rows={rows} cols={cols} foot={foot} /></div>
-          <p className="muted">{t('Net amount = milk − feed − advance in these days. Previous balance is not included; see Payments for the bill.')}</p>
+          <Tiles items={[
+            [t('Farmers supplied'), all.filter((x) => x.qty).length, 'c-blue'],
+            [t('Milk'), `${num(sum(all, 'qty'))} L`, 'c-teal'],
+            [t('Milk amount'), rs(sum(all, 'milk_amount')), 'c-amber'],
+            [t('Paid'), rs(sum(all, 'paid')), 'c-green'],
+          ]} />
+          <Toolbar csv={downloadUrl(path + '&format=csv')} onPrint={() => printHtml(title, `<h1>${esc(settings?.centre_name)}</h1><h2>${title}</h2>${tableHtml(cols, rows)}
+              <p><b>${t('Total')}: ${num(sum(rows, 'qty'))} L · ${rs(sum(rows, 'milk_amount'))}</b></p>`)}>
+            <Search value={q} onChange={setQ} />
+          </Toolbar>
+          {rows.length ? (
+            <div className="report-table"><Table rows={rows} cols={cols} foot={{ name: `${t('Total')} (${rows.length})`, qty: num(sum(rows, 'qty')),
+              milk_amount: rs(sum(rows, 'milk_amount')), feed_amount: rs(sum(rows, 'feed_amount')), advance_amount: rs(sum(rows, 'advance_amount')), paid: rs(sum(rows, 'paid')) }} /></div>
+          ) : <Empty text={t('No farmer found')} />}
         </>
       )}
-    </>
+    </Card>
+  );
+}
+
+// ---------- one day's entries ----------
+function DailyReport({ settings }) {
+  const { t } = useT();
+  const now = today();
+  const [date, setDate] = useState(now);
+  const [shift, setShift] = useState('');
+  const [q, setQ] = useState('');
+  const path = `/reports/daily?date=${date}${shift ? '&shift=' + shift : ''}`;
+  const [data] = useLoad(path);
+  const all = Array.isArray(data) ? data : null;
+  const rows = all?.filter(matchFarmer(q));
+  const cols = [
+    { key: 'code', label: t('Code') }, { key: 'name', label: t('Name') },
+    { key: 'shift', label: t('Shift'), render: (x) => (x.shift === 'M' ? '🌅 ' + t('Morning') : '🌇 ' + t('Evening')), text: (x) => (x.shift === 'M' ? t('Morning') : t('Evening')) },
+    { key: 'qty', label: t('Litres'), num: true, render: (x) => <b>{num(x.qty)}</b>, text: (x) => num(x.qty) },
+    { key: 'fat', label: t('Fat'), num: true }, { key: 'snf', label: t('SNF'), num: true },
+    { key: 'rate', label: t('Rate'), num: true },
+    { key: 'amount', label: t('Amount'), num: true, render: (x) => rs(x.amount), text: (x) => rs(x.amount) },
+  ];
+  const byShift = (s) => (all || []).filter((x) => x.shift === s);
+  const title = `${t('Daily sheet')} ${fmtDate(date)}`;
+  return (
+    <Card>
+      <div className="period-head">
+        <Stepper label={`${weekday(date)}, ${shortDate(date)} ${date.slice(0, 4)}`} onPrev={() => setDate(addDays(date, -1))}
+          onNext={() => setDate(addDays(date, 1))} nextDisabled={date >= now} />
+        <Input type="date" value={date} onChange={(v) => v && setDate(v)} max={now} />
+        {date !== now && <button className="link" onClick={() => setDate(now)}>{t('Today')}</button>}
+        <span className="grow" />
+        <Chips value={shift} onChange={setShift} options={[['', t('Both')], ['M', '🌅 ' + t('Morning')], ['E', '🌇 ' + t('Evening')]]} />
+      </div>
+      {all && (
+        <>
+          <Tiles items={[
+            [t('Entries'), all.length, 'c-blue'],
+            ['🌅 ' + t('Morning'), `${num(sum(byShift('M'), 'qty'))} L`, 'c-teal', rs(sum(byShift('M'), 'amount'))],
+            ['🌇 ' + t('Evening'), `${num(sum(byShift('E'), 'qty'))} L`, 'c-amber', rs(sum(byShift('E'), 'amount'))],
+            [t('Total'), `${num(sum(all, 'qty'))} L`, 'c-green', rs(sum(all, 'amount'))],
+          ]} />
+          <Toolbar csv={downloadUrl(path + '&format=csv')} onPrint={() => printHtml(title, `<h1>${esc(settings?.centre_name)}</h1><h2>${title}</h2>${tableHtml(cols, rows)}
+              <p><b>${t('Total')}: ${num(sum(rows, 'qty'))} L · ${rs(sum(rows, 'amount'))}</b></p>`)}>
+            <Search value={q} onChange={setQ} />
+          </Toolbar>
+          {rows.length ? (
+            <div className="report-table"><Table rows={rows} cols={cols} foot={{ name: `${t('Total')} (${rows.length})`, qty: num(sum(rows, 'qty')), amount: rs(sum(rows, 'amount')) }} /></div>
+          ) : <Empty text={q ? t('No farmer found') : t('No milk entered on this day')} />}
+        </>
+      )}
+    </Card>
+  );
+}
+
+// ---------- profit & loss ----------
+function SummaryReport() {
+  const { t } = useT();
+  const r = useRange();
+  const [data] = useLoad(`/reports/summary?from=${r.range.from}&to=${r.range.to}`);
+  const lines = data?.collected ? [
+    ['🥛', t('Milk sold'), data.sold.amount], ['🌾', t('Feed sales'), data.feed_sales],
+    ['👨‍🌾', t('Paid to farmers (milk)'), -data.collected.amount], ['📦', t('Feed purchases'), -data.feed_purchases],
+    ['🧾', t('Expenses'), -data.expenses], ['🐄', t('Cattle costs'), -data.cattle_costs],
+  ] : [];
+  const biggest = Math.max(1, ...lines.map((l) => Math.abs(l[2])));
+  return (
+    <Card>
+      <RangePicker r={r} />
+      {data?.collected && (
+        <>
+          <Tiles items={[
+            [t('Milk collected'), `${num(data.collected.qty)} L`, 'c-blue'],
+            [t('Milk sold'), `${num(data.sold.qty)} L`, 'c-teal'],
+            [t('Milk not sold'), `${num(data.milk_gap_qty)} L`, Math.abs(data.milk_gap_qty) > 0.02 * data.collected.qty ? 'c-red' : 'c-amber'],
+            [t('Profit'), rs(data.profit), data.profit < 0 ? 'c-red' : 'c-green'],
+          ]} />
+          <div className="pl">
+            {lines.map(([icon, label, v]) => (
+              <div key={label} className="pl-row">
+                <span className="pl-label">{icon} {label}</span>
+                <span className="pl-bar"><i className={v < 0 ? 'neg' : 'pos'} style={{ width: (Math.abs(v) / biggest) * 100 + '%' }} /></span>
+                <b className={v < 0 ? 'danger' : v > 0 ? 'good' : 'muted'}>{v < 0 ? '−' : v > 0 ? '+' : ''}{rs(Math.abs(v))}</b>
+              </div>
+            ))}
+            <div className="pl-row total">
+              <span className="pl-label">💰 {t('Profit')}</span><span />
+              <b className={data.profit < 0 ? 'danger' : 'good'}>{rs(data.profit)}</b>
+            </div>
+          </div>
+          <p className="muted note">ℹ️ {t('Milk money still to receive from buyers')}: <b>{rs(data.sold.amount - data.sold.received)}</b></p>
+        </>
+      )}
+    </Card>
   );
 }
