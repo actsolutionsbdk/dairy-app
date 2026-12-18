@@ -359,3 +359,12 @@ button.icon:hover { background: #e3f1e9; }
 .badge.good { background: #e3f6e8; color: #1e7a3a; }
 .badge.bad { background: #fde8e6; color: #b3261e; }
 h3.sub { font-size: 14px; margin: 16px 0 6px; color: #355; }
+
+/* Can is full: change the can */
+.can-alert { display: flex; align-items: center; gap: 12px; margin: 10px 0; padding: 12px 14px; border-radius: 12px;
+  background: #fff4d6; border: 2px solid #f0b429; color: #5c3d00; animation: canpulse 1s ease-in-out 3; }
+.can-alert .big { font-size: 34px; }
+.can-alert > div { flex: 1; }
+.can-alert b { font-size: 16px; }
+@keyframes canpulse { 50% { box-shadow: 0 0 0 6px rgba(240,180,41,.35); } }
+@media (max-width: 760px) { .can-alert { flex-wrap: wrap; } .can-alert button { width: 100%; } }

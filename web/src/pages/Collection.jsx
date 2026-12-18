@@ -23,8 +23,29 @@ export default function Collection({ isOwner }) {
   // The can being filled stays chosen for the next entries.
   const [canId, setCanId] = useState(() => localStorage.getItem('dairy.can') || '');
   const chooseCan = (v) => { setCanId(v); localStorage.setItem('dairy.can', v); };
-  const activeCans = (cans || []).filter((c) => c.active || String(c.id) === String(canId));
+  // Cans in order (Can 1, Can 2, …): Can 1 is filled first, then the next one that still has space.
+  const activeCans = (cans || []).filter((c) => c.active || String(c.id) === String(canId))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
+  const isFull = (c) => c.filled >= c.capacity - 0.001;
+  const nextCan = (after) => activeCans.find((c) => c.active && !isFull(c) && c.id !== after?.id) || null;
   const can = activeCans.find((c) => String(c.id) === String(canId));
+  const canLabel = (n) => (/^(can|कैन)/i.test(String(n)) ? n : `${t('Can')} ${n}`);
+  const [canAlert, setCanAlert] = useState(null); // { full, next, extra }
+  // When the shift starts or the chosen can is full, pick the first can that still has space.
+  const shiftSeen = useRef('');
+  useEffect(() => {
+    if (!cans || !activeCans.length) return;
+    const key = date + shift;
+    if (shiftSeen.current !== key) { // a new shift: start again from the first can with space
+      shiftSeen.current = key;
+      const c = nextCan(null);
+      if (c) { if (String(c.id) !== String(canId)) chooseCan(String(c.id)); return; }
+    }
+    if (!can || (isFull(can) && !canAlert)) {
+      const c = nextCan(can);
+      if (c && String(c.id) !== String(canId)) chooseCan(String(c.id));
+    }
+  }, [cans]); // eslint-disable-line react-hooks/exhaustive-deps
   const { msg, setMsg, busy, run } = useAction();
   const refs = { code: useRef(), qty: useRef(), fat: useRef(), snf: useRef() };
 
@@ -94,8 +115,16 @@ export default function Collection({ isOwner }) {
       const saved = editing ? await put(`/collections/${editing}`, body) : await post('/collections', body);
       const full = { ...saved, farmer_code: farmer.code, farmer_name: farmer.name, phone: farmer.phone };
       setLast(full);
-      const canNote = can && !editing && can.filled + +saved.qty >= can.capacity
-        ? ` · ⚠ ${t('Can')} ${can.name} ${t('is full')} (${num(can.filled + +saved.qty)}/${num(can.capacity)} L)` : '';
+      const nowFilled = can ? can.filled + +saved.qty : 0;
+      const canNote = can && !editing && nowFilled >= can.capacity - 0.001 ? ` · ⚠ ${canLabel(can.name)} ${t('is full')}` : '';
+      if (canNote) {
+        // This can is now full: tell the staff to change the can, and move entries to the next can.
+        const next = nextCan(can);
+        setCanAlert({ full: can.name, next: next?.name || null, extra: Math.max(0, Math.round((nowFilled - can.capacity) * 100) / 100) });
+        if (next) chooseCan(String(next.id));
+        navigator.vibrate?.([300, 150, 300]);
+        setTimeout(() => document.querySelector('.can-alert')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
+      }
       setMsg({ ok: true, text: `${saved._pending ? '📱 ' + t('Saved on this device, will sync when online') + ' · ' : '✓ '}${farmer.name}: ${saved.qty} L × ₹${saved.rate} = ${rs(saved.amount)}${canNote}` });
       setForm(blank());
       setPicked(null);
@@ -156,6 +185,20 @@ export default function Collection({ isOwner }) {
           </div>
         )}
       </div>
+
+      {canAlert && (
+        <div className="can-alert" role="alert">
+          <span className="big">🪣</span>
+          <div>
+            <b>{canLabel(canAlert.full)} {t('is full')}!</b>
+            <div>{canAlert.next
+              ? <>{t('Change the can. Put')} <b>{canLabel(canAlert.next)}</b> {t('now. New entries go into it.')}</>
+              : t('No empty can left. Add a can or empty one.')}</div>
+            {canAlert.extra > 0 && <div className="muted">{canAlert.extra} L {t('more than the can size: pour the extra into the next can.')}</div>}
+          </div>
+          <button className="primary" onClick={() => setCanAlert(null)}>{t('OK, changed')}</button>
+        </div>
+      )}
 
       <div className="tiles report-tiles">
         <div className="tile c-blue"><span>{t('Entries')}</span><b>{rows?.length ?? 0}<small> / {farmers?.length ?? 0}</small></b></div>
