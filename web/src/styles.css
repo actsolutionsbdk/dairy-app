@@ -324,4 +324,4 @@ button.icon:hover { background: #e3f1e9; }
 }
 @media (max-width: 420px) { .form-grid { grid-template-columns: 1fr; } }
 @media print { .bottom-nav, .backdrop { display: none !important; } }
-.avatar { aspect-ratio: 1 / 1; box-sizing: border-box; overflow: hidden; line-height: 1; }
+.avatar { aspect-ratio: 1 / 1; box-sizing: border-box; overflow: hidden; line-height: 1; padding: 0 !important; }
