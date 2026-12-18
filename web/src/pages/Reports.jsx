@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { downloadUrl } from '../api.js';
 import { useT } from '../i18n.jsx';
 import { Card, Field, Input, Table, useLoad, sum } from '../ui.jsx';
@@ -32,7 +33,8 @@ const TABS = [
 
 export default function Reports({ isOwner }) {
   const { t } = useT();
-  const [kind, setKindState] = useState(() => localStorage.getItem('dairy.report') || 'period');
+  const [params] = useSearchParams(); // e.g. ?kind=daily&date=2026-12-18 from the dashboard chart
+  const [kind, setKindState] = useState(() => params.get('kind') || localStorage.getItem('dairy.report') || 'period');
   const setKind = (k) => { setKindState(k); localStorage.setItem('dairy.report', k); };
   const [settings] = useLoad('/settings');
   const tabs = TABS.filter((x) => !x[4] || isOwner);
@@ -50,7 +52,7 @@ export default function Reports({ isOwner }) {
       </div>
       {current === 'period' && <PeriodReport settings={settings} />}
       {current === 'farmers' && <FarmerReport settings={settings} />}
-      {current === 'daily' && <DailyReport settings={settings} />}
+      {current === 'daily' && <DailyReport settings={settings} startDate={params.get('date')} />}
       {current === 'summary' && <SummaryReport settings={settings} />}
     </>
   );
@@ -270,10 +272,10 @@ function FarmerReport({ settings }) {
 }
 
 // ---------- one day's entries ----------
-function DailyReport({ settings }) {
+function DailyReport({ settings, startDate }) {
   const { t } = useT();
   const now = today();
-  const [date, setDate] = useState(now);
+  const [date, setDate] = useState(/^\d{4}-\d{2}-\d{2}$/.test(startDate || '') ? startDate : now);
   const [shift, setShift] = useState('');
   const [q, setQ] = useState('');
   const path = `/reports/daily?date=${date}${shift ? '&shift=' + shift : ''}`;

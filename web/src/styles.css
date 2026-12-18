@@ -396,3 +396,7 @@ h3.sub { font-size: 14px; margin: 16px 0 6px; color: #355; }
 .milkcan .milkcan-label { top: 72%; }
 .milkcan-plate.tiny small { display: block; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: none; max-height: none; }
 .milkcan-plate.tiny { padding-top: 3px; } .milkcan-plate.tiny small { line-height: 1.2; }
+/* Dashboard chart: each day's bar opens that day's entries */
+.bars button.bar { padding: 0; margin: 0; border: 0; background: none; box-shadow: none; min-width: 0; min-height: 0; cursor: pointer; border-radius: 4px; font: inherit; }
+.bars button.bar:hover div, .bars button.bar:focus-visible div { background: var(--green); filter: brightness(1.1); }
+.bars button.bar:hover span { color: var(--green); font-weight: 700; }
