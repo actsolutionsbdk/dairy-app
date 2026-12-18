@@ -5,7 +5,7 @@ import { Card, Field, Input, Table, useLoad, sum } from '../ui.jsx';
 import { rs, num, today, addDays, fmtDate } from '../util.js';
 import { printHtml, esc } from '../print.js';
 
-const tableHtml = (cols, rows) => `<table><tr>${cols.map((c) => `<th class="${c.num ? 'num' : ''}">${c.label}</th>`).join('')}</tr>
+const tableHtml = (cols, rows) => `<table><tr>${cols.map((c) => `<th class="${c.num ? 'num' : ''}">${esc(c.head ?? c.label)}</th>`).join('')}</tr>
   ${rows.map((r) => `<tr>${cols.map((c) => `<td class="${c.num ? 'num' : ''}">${esc(c.text ? c.text(r) : r[c.key])}</td>`).join('')}</tr>`).join('')}</table>`;
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -165,7 +165,7 @@ function PeriodReport({ settings }) {
     { key: 'code', label: t('Code') },
     { key: 'name', label: t('Name'), render: (r) => <span className="who">{r.name}{r.village && <small>{r.village}</small>}</span> },
     ...dates.map((d) => ({
-      key: d, label: <span className="dayhead">{d.slice(8)}<small>{weekday(d)}</small></span>, num: true,
+      key: d, head: `${d.slice(8)} ${weekday(d)}`, label: <span className="dayhead">{d.slice(8)}<small>{weekday(d)}</small></span>, num: true,
       render: (r) => cell(r, d) || <span className="nil">–</span>, text: (r) => cell(r, d),
     })),
     { key: 'qty', label: t('Litres'), num: true, render: (r) => <b>{num(r.qty)}</b>, text: (r) => num(r.qty) },
