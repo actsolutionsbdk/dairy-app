@@ -4,6 +4,7 @@ import { useT } from '../i18n.jsx';
 import { Card, Field, Input, Table, useLoad, sum } from '../ui.jsx';
 import { rs, num, today, addDays, fmtDate } from '../util.js';
 import { printHtml, esc } from '../print.js';
+import { downloadPdf } from '../pdf.js';
 
 const tableHtml = (cols, rows) => `<table><tr>${cols.map((c) => `<th class="${c.num ? 'num' : ''}">${esc(c.head ?? c.label)}</th>`).join('')}</tr>
   ${rows.map((r) => `<tr>${cols.map((c) => `<td class="${c.num ? 'num' : ''}">${esc(c.text ? c.text(r) : r[c.key])}</td>`).join('')}</tr>`).join('')}</table>`;
@@ -50,7 +51,7 @@ export default function Reports({ isOwner }) {
       {current === 'period' && <PeriodReport settings={settings} />}
       {current === 'farmers' && <FarmerReport settings={settings} />}
       {current === 'daily' && <DailyReport settings={settings} />}
-      {current === 'summary' && <SummaryReport />}
+      {current === 'summary' && <SummaryReport settings={settings} />}
     </>
   );
 }
@@ -91,12 +92,13 @@ const matchFarmer = (q) => (r) => {
   return String(r.code).startsWith(s) || String(r.name || '').toLowerCase().includes(s);
 };
 
-function Toolbar({ csv, onPrint, children }) {
+function Toolbar({ csv, onPrint, onPdf, children }) {
   const { t } = useT();
   return (
     <div className="report-toolbar">
       <div className="grow">{children}</div>
       {csv && <a className="btn" href={csv}>📥 {t('Excel')}</a>}
+      {onPdf && <button className="btn pdf" onClick={onPdf}>📄 PDF</button>}
       {onPrint && <button className="primary" onClick={onPrint}>🖨 {t('Print')}</button>}
     </div>
   );
@@ -161,7 +163,7 @@ function PeriodReport({ settings }) {
   const isCurrent = from === tenDay(now).from;
   const cell = (r, d) => { const v = r.days[d]; return v ? (show === 'amount' ? num(v.amount, 0) : num(v.qty)) : ''; };
   const dayTotal = (d) => sum((rows || []).map((r) => r.days[d] || {}), show === 'amount' ? 'amount' : 'qty');
-  const cols = [
+  const mkCols = (t) => [
     { key: 'code', label: t('Code') },
     { key: 'name', label: t('Name'), render: (r) => <span className="who">{r.name}{r.village && <small>{r.village}</small>}</span> },
     ...dates.map((d) => ({
@@ -173,6 +175,8 @@ function PeriodReport({ settings }) {
     { key: 'milk_amount', label: t('Milk'), num: true, render: (r) => rs(r.milk_amount), text: (r) => rs(r.milk_amount) },
     { key: 'net', label: t('Net amount'), num: true, render: (r) => <span className={'net' + (r.net < 0 ? ' neg' : '')}>{rs(r.net)}</span>, text: (r) => rs(r.net) },
   ];
+  const cols = mkCols(t);
+  const pdfCols = mkCols((x) => x);
   const foot = {
     name: `${t('Total')} (${rows?.length || 0})`, qty: num(sum(rows, 'qty')), milk_amount: rs(sum(rows, 'milk_amount')), net: rs(sum(rows, 'net')),
     ...Object.fromEntries(dates.map((d) => [d, num(dayTotal(d), show === 'amount' ? 0 : 2)])),
@@ -202,7 +206,10 @@ function PeriodReport({ settings }) {
             [t('Milk amount'), rs(sum(all, 'milk_amount')), 'c-amber'],
             [t('Net amount'), rs(sum(all, 'net')), 'c-green'],
           ]} />
-          <Toolbar csv={downloadUrl(path + '&format=csv')} onPrint={print}><Search value={q} onChange={setQ} /></Toolbar>
+          <Toolbar csv={downloadUrl(path + '&format=csv')} onPrint={print} onPdf={() => downloadPdf({ file: `10-day-report-${from}-to-${to}`, centre: settings?.centre_name,
+            title: `10-day farmer report ${fmtDate(from)} - ${fmtDate(to)} (${show === 'amount' ? 'Rs per day' : 'litres per day'})`, cols: pdfCols, rows, landscape: true,
+            foot: { ...foot, name: `Total (${rows.length})` },
+            summary: [['Farmers', all.filter((r) => r.qty).length], ['Milk', num(sum(all, 'qty')) + ' L'], ['Milk amount', rs(sum(all, 'milk_amount'))], ['Net amount', rs(sum(all, 'net'))]] })}><Search value={q} onChange={setQ} /></Toolbar>
           {rows.length ? (
             <div className="report-table period"><Table rows={rows} cols={cols} foot={foot} /></div>
           ) : <Empty text={q ? t('No farmer found') : t('No milk entered in these days')} />}
@@ -223,7 +230,7 @@ function FarmerReport({ settings }) {
   const all = Array.isArray(data) ? data : null;
   const rows = all?.filter(matchFarmer(q));
   const money = (k) => ({ key: k, num: true, render: (x) => (x[k] ? rs(x[k]) : <span className="nil">–</span>), text: (x) => (x[k] ? rs(x[k]) : '') });
-  const cols = [
+  const mkCols = (t) => [
     { key: 'code', label: t('Code') },
     { key: 'name', label: t('Name'), render: (x) => <span className="who">{x.name}{x.village && <small>{x.village}</small>}</span> },
     { key: 'days', label: t('days'), num: true },
@@ -232,6 +239,8 @@ function FarmerReport({ settings }) {
     { ...money('milk_amount'), label: t('Milk') }, { ...money('feed_amount'), label: t('Feed') },
     { ...money('advance_amount'), label: t('Advance') }, { ...money('paid'), label: t('Paid') },
   ];
+  const cols = mkCols(t);
+  const pdfCols = mkCols((x) => x);
   const title = `${t('Farmer-wise')} ${fmtDate(r.range.from)} – ${fmtDate(r.range.to)}`;
   return (
     <Card>
@@ -245,7 +254,9 @@ function FarmerReport({ settings }) {
             [t('Paid'), rs(sum(all, 'paid')), 'c-green'],
           ]} />
           <Toolbar csv={downloadUrl(path + '&format=csv')} onPrint={() => printHtml(title, `<h1>${esc(settings?.centre_name)}</h1><h2>${title}</h2>${tableHtml(cols, rows)}
-              <p><b>${t('Total')}: ${num(sum(rows, 'qty'))} L · ${rs(sum(rows, 'milk_amount'))}</b></p>`)}>
+              <p><b>${t('Total')}: ${num(sum(rows, 'qty'))} L · ${rs(sum(rows, 'milk_amount'))}</b></p>`)}
+            onPdf={() => downloadPdf({ file: `farmer-wise-${r.range.from}-to-${r.range.to}`, centre: settings?.centre_name, title: `Farmer-wise ${fmtDate(r.range.from)} - ${fmtDate(r.range.to)}`,
+              cols: pdfCols, rows, foot: { name: `Total (${rows.length})`, qty: num(sum(rows, 'qty')), milk_amount: rs(sum(rows, 'milk_amount')), feed_amount: rs(sum(rows, 'feed_amount')), advance_amount: rs(sum(rows, 'advance_amount')), paid: rs(sum(rows, 'paid')) } })}>
             <Search value={q} onChange={setQ} />
           </Toolbar>
           {rows.length ? (
@@ -269,7 +280,7 @@ function DailyReport({ settings }) {
   const [data] = useLoad(path);
   const all = Array.isArray(data) ? data : null;
   const rows = all?.filter(matchFarmer(q));
-  const cols = [
+  const mkCols = (t) => [
     { key: 'code', label: t('Code') }, { key: 'name', label: t('Name') },
     { key: 'shift', label: t('Shift'), render: (x) => (x.shift === 'M' ? '🌅 ' + t('Morning') : '🌇 ' + t('Evening')), text: (x) => (x.shift === 'M' ? t('Morning') : t('Evening')) },
     { key: 'qty', label: t('Litres'), num: true, render: (x) => <b>{num(x.qty)}</b>, text: (x) => num(x.qty) },
@@ -277,6 +288,8 @@ function DailyReport({ settings }) {
     { key: 'rate', label: t('Rate'), num: true },
     { key: 'amount', label: t('Amount'), num: true, render: (x) => rs(x.amount), text: (x) => rs(x.amount) },
   ];
+  const cols = mkCols(t);
+  const pdfCols = mkCols((x) => x);
   const byShift = (s) => (all || []).filter((x) => x.shift === s);
   const title = `${t('Daily sheet')} ${fmtDate(date)}`;
   return (
@@ -298,7 +311,9 @@ function DailyReport({ settings }) {
             [t('Total'), `${num(sum(all, 'qty'))} L`, 'c-green', rs(sum(all, 'amount'))],
           ]} />
           <Toolbar csv={downloadUrl(path + '&format=csv')} onPrint={() => printHtml(title, `<h1>${esc(settings?.centre_name)}</h1><h2>${title}</h2>${tableHtml(cols, rows)}
-              <p><b>${t('Total')}: ${num(sum(rows, 'qty'))} L · ${rs(sum(rows, 'amount'))}</b></p>`)}>
+              <p><b>${t('Total')}: ${num(sum(rows, 'qty'))} L · ${rs(sum(rows, 'amount'))}</b></p>`)}
+            onPdf={() => downloadPdf({ file: `daily-sheet-${date}${shift ? '-' + shift : ''}`, centre: settings?.centre_name, title: `Daily sheet ${fmtDate(date)}${shift ? (shift === 'M' ? ' - Morning' : ' - Evening') : ''}`,
+              cols: pdfCols, rows, foot: { name: `Total (${rows.length})`, qty: num(sum(rows, 'qty')), amount: rs(sum(rows, 'amount')) } })}>
             <Search value={q} onChange={setQ} />
           </Toolbar>
           {rows.length ? (
@@ -311,7 +326,7 @@ function DailyReport({ settings }) {
 }
 
 // ---------- profit & loss ----------
-function SummaryReport() {
+function SummaryReport({ settings }) {
   const { t } = useT();
   const r = useRange();
   const [data] = useLoad(`/reports/summary?from=${r.range.from}&to=${r.range.to}`);
@@ -346,6 +361,15 @@ function SummaryReport() {
             </div>
           </div>
           <p className="muted note">ℹ️ {t('Milk money still to receive from buyers')}: <b>{rs(data.sold.amount - data.sold.received)}</b></p>
+          <div className="report-toolbar"><span className="grow" />
+            <button className="btn pdf" onClick={() => downloadPdf({ file: `profit-loss-${r.range.from}-to-${r.range.to}`, centre: settings?.centre_name,
+              title: `Profit & loss ${fmtDate(r.range.from)} - ${fmtDate(r.range.to)}`,
+              summary: [['Milk collected', num(data.collected.qty) + ' L'], ['Milk sold', num(data.sold.qty) + ' L'], ['Milk not sold', num(data.milk_gap_qty) + ' L']],
+              cols: [{ key: 'k', label: 'Item' }, { key: 'v', label: 'Amount', num: true }],
+              rows: [['Milk sold', data.sold.amount], ['Feed sales', data.feed_sales], ['Paid to farmers (milk)', -data.collected.amount],
+                ['Feed purchases', -data.feed_purchases], ['Expenses', -data.expenses], ['Cattle costs', -data.cattle_costs]].map(([k, v]) => ({ k, v: (v < 0 ? '-' : '') + rs(Math.abs(v)) })),
+              foot: { k: 'Profit', v: rs(data.profit) } })}>📄 PDF</button>
+          </div>
         </>
       )}
     </Card>
