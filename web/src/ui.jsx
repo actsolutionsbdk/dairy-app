@@ -1,5 +1,6 @@
+import canImg from './assets/milk-can.jpg';
 import { useCallback, useEffect, useState } from 'react';
-import { get } from './api.js';
+import { get, getSession } from './api.js';
 import { useT } from './i18n.jsx';
 
 // Load data from the API and reload on demand.
@@ -118,3 +119,26 @@ export function FarmerSelect({ value, onChange, farmers, ...p }) {
 }
 
 export const sum = (rows, k) => Math.round((rows || []).reduce((a, r) => a + (+r[k] || 0), 0) * 100) / 100;
+
+// A milk can picture that fills with milk as litres are added (pct 0–100).
+export function MilkCan({ pct = 0, size = 60, full = false, label, name, farm }) {
+  const p = Math.max(0, Math.min(100, pct || 0));
+  // Painted name plate: farm name and can number, like the marking on a real can.
+  const farmName = farm ?? (getSession()?.farm?.name || '');
+  const num = String(name ?? '').replace(/^(can|कैन)\s*/i, '');
+  return (
+    <div className={'milkcan' + (full ? ' full' : '')} style={{ width: size, height: Math.round(size * 416 / 240) }} title={label}>
+      <img src={canImg} alt="" draggable="false" />
+      <div className="milkcan-inside">
+        <div className="milk" style={{ height: p * 0.73 + '%' }}><i /></div>
+      </div>
+      {name !== undefined && (
+        <span className={'milkcan-plate' + (size < 80 ? ' tiny' : '')} style={{ fontSize: Math.max(5.5, size * 0.075) }}>
+          {farmName && <small>{farmName}</small>}
+          <b style={{ fontSize: Math.max(9, size * 0.2) }}>{num || name}</b>
+        </span>
+      )}
+      {label !== undefined && <span className="milkcan-label">{label}</span>}
+    </div>
+  );
+}

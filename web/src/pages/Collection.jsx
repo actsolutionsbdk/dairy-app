@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { get, post, put, del } from '../api.js';
 import { useT } from '../i18n.jsx';
-import { Card, Field, Input, Select, Msg, Table, useAction, useLoad, sum } from '../ui.jsx';
+import { Card, Field, Input, Select, Msg, Table, useAction, useLoad, sum, MilkCan } from '../ui.jsx';
 import { today, currentShift, rs, num, addDays } from '../util.js';
 import { printSlip, slipText, whatsappLink } from '../print.js';
 import { FarmerPhoto } from '../photo.jsx';
@@ -178,8 +178,8 @@ export default function Collection({ isOwner }) {
               `${c.name} · ${num(c.filled)}/${num(c.capacity)} L${c.filled >= c.capacity ? ' ✔ ' + t('full') : ''}`])]} />
             {can && (
               <div className="can-mini" title={`${num(can.filled)}/${num(can.capacity)} L`}>
-                <div className={'bar' + (can.filled >= can.capacity ? ' full' : '')}><div style={{ width: Math.min(100, can.filled / can.capacity * 100) + '%' }} /></div>
-                <span className="muted">{num(Math.max(0, can.capacity - can.filled))} L {t('left')}</span>
+                <MilkCan pct={can.filled / can.capacity * 100} size={60} full={isFull(can)} name={can.name} />
+                <span className="can-mini-text"><b>{num(can.filled)}</b>/{num(can.capacity)} L<br /><span className="muted">{num(Math.max(0, can.capacity - can.filled))} L {t('left')}</span></span>
               </div>
             )}
           </div>

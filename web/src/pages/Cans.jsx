@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { post, put, del } from '../api.js';
 import { useT } from '../i18n.jsx';
-import { Card, Field, Input, Select, Msg, Modal, useAction, useLoad } from '../ui.jsx';
+import { Card, Field, Input, Select, Msg, Modal, useAction, useLoad, MilkCan } from '../ui.jsx';
 import { today, currentShift, num } from '../util.js';
 
 // Milk cans of the centre: name/number, size in litres, and how full each one is in a shift.
@@ -40,7 +40,7 @@ export default function Cans({ isOwner }) {
             const pct = Math.min(100, (c.filled / c.capacity) * 100);
             return (
               <div key={c.id} className={'can' + (c.active ? '' : ' off')}>
-                <div className={'tank' + (c.filled >= c.capacity ? ' full' : '')}><div style={{ height: pct + '%' }} /></div>
+                <MilkCan pct={pct} size={92} full={c.filled >= c.capacity} label={Math.round(pct) + '%'} name={c.name} />
                 <div className="info">
                   <b>{c.name}</b>
                   <span>{t('Size')}: {num(c.capacity)} L</span>

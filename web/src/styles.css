@@ -123,7 +123,7 @@ tr.click { cursor: pointer; } tr.click:hover { background: #f6f9f7; }
 
 /* Milk cans */
 .cans { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
-.can { border: 1px solid #dfe6e2; border-radius: var(--radius); padding: 12px; display: flex; gap: 12px; align-items: stretch; background: #fff; }
+.can { border: 1px solid #dfe6e2; border-radius: var(--radius); padding: 12px; display: flex; gap: 12px; align-items: center; background: #fff; }
 .can.off { opacity: .55; }
 .can .tank { width: 34px; border: 2px solid #8aa596; border-radius: 6px 6px 10px 10px; position: relative; overflow: hidden; min-height: 70px; background: #f4f7f5; }
 .can .tank div { position: absolute; left: 0; right: 0; bottom: 0; background: #cfe6f5; }
@@ -131,7 +131,8 @@ tr.click { cursor: pointer; } tr.click:hover { background: #f6f9f7; }
 .can .info { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .can .info b { font-size: 18px; }
 .can .info .muted { font-size: 13px; }
-.can-mini { display: flex; flex-direction: column; gap: 4px; justify-content: center; min-width: 140px; }
+.can-mini { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 120px; }
+.can-mini-text { font-size: 12px; line-height: 1.3; }
 .can-mini .bar { height: 12px; border: 1px solid #b9c9bf; border-radius: 6px; overflow: hidden; background: #f4f7f5; display: block; }
 .can-mini .bar div { height: 100%; background: #7fb9e0; border-radius: 0; }
 .can-mini .bar.full div { background: #f0a94a; }
@@ -368,3 +369,30 @@ h3.sub { font-size: 14px; margin: 16px 0 6px; color: #355; }
 .can-alert b { font-size: 16px; }
 @keyframes canpulse { 50% { box-shadow: 0 0 0 6px rgba(240,180,41,.35); } }
 @media (max-width: 760px) { .can-alert { flex-wrap: wrap; } .can-alert button { width: 100%; } }
+
+/* Milk can picture that fills up */
+.milkcan { position: relative; flex: none; }
+.milkcan img { width: 100%; height: 100%; display: block; mix-blend-mode: multiply; user-select: none; }
+.milkcan-inside { position: absolute; inset: 0;
+  clip-path: polygon(30% 13%, 72% 13%, 72% 22%, 84% 30%, 88% 37%, 88% 86%, 12% 86%, 12% 37%, 16% 30%, 30% 22%); }
+.milkcan-inside::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(40,60,80,.18), rgba(40,60,80,.04) 45%, rgba(40,60,80,.2)); }
+.milk { position: absolute; left: 0; right: 0; bottom: 14%; transition: height .9s cubic-bezier(.3,1.3,.5,1);
+  background: linear-gradient(90deg, #efe6cf, #fffdf6 40%, #fffaf0 60%, #e9dfc4); box-shadow: inset 0 -6px 10px rgba(180,160,110,.25); }
+.milk i { position: absolute; left: -50%; width: 200%; top: -5px; height: 10px; border-radius: 45%;
+  background: #fffef9; box-shadow: 0 1px 0 rgba(150,130,90,.35); animation: milkwave 2.4s ease-in-out infinite alternate; }
+.milk[style*="height: 0%"] i { display: none; }
+@keyframes milkwave { from { transform: translateX(-8%) rotate(-1.5deg); } to { transform: translateX(8%) rotate(1.5deg); } }
+.milkcan.full .milkcan-inside { outline: none; }
+.milkcan.full::after { content: '✔'; position: absolute; top: 2%; right: -2px; background: #f0a94a; color: #fff; border-radius: 50%;
+  width: 18px; height: 18px; font-size: 11px; display: grid; place-items: center; }
+.milkcan-label { position: absolute; left: 0; right: 0; top: 58%; text-align: center; font-weight: 700; font-size: 12px; color: #2b3a33;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+
+.milkcan-plate { position: absolute; left: 14%; right: 14%; top: 38%; z-index: 1; display: flex; flex-direction: column; align-items: center;
+  padding: 2px 2px 3px; border-radius: 4px; background: rgba(255,255,255,.88); border: 1.5px solid #1f6b45; color: #1f6b45;
+  line-height: 1.05; text-align: center; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.milkcan-plate small { font-size: 1em; font-weight: 700; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.05; max-height: 2.1em; text-transform: uppercase; word-break: break-word; }
+.milkcan-plate b { font-weight: 800; }
+.milkcan .milkcan-label { top: 72%; }
+.milkcan-plate.tiny small { display: block; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: none; max-height: none; }
+.milkcan-plate.tiny { padding-top: 3px; } .milkcan-plate.tiny small { line-height: 1.2; }
