@@ -91,6 +91,22 @@ test('full cycle: collection, feed, advance, bill, payment', async () => {
   assert.equal((await call('GET', '/reports/summary?from=2026-12-01&to=2026-12-31', null, staffToken)).status, 403);
 });
 
+test('10-day farmer report', async () => {
+  const r = (await call('GET', '/reports/period?from=2026-12-01&to=2026-12-10')).data;
+  assert.equal(r.dates.length, 10);
+  assert.equal(r.dates[9], '2026-12-10');
+  const f = r.rows.find((x) => x.milk_amount === 380);
+  assert.ok(f, 'farmer with milk in period');
+  assert.deepEqual(f.days['2026-12-01'], { qty: 9, amount: 380 });
+  assert.equal(f.feed_amount, 300);
+  assert.equal(f.advance_amount, 50);
+  assert.equal(f.net, 30);
+  const csv = await fetch(`${base}/reports/period?from=2026-12-01&to=2026-12-10&format=csv&token=${token}`).then((x) => x.text());
+  assert.match(csv, /code,name,01\/12,02\/12/);
+  assert.match(csv, /,380,/);
+  assert.equal((await call('GET', '/reports/period?from=2026-12-10&to=2026-12-01')).status, 400);
+});
+
 test('farmer import', async () => {
   const farmers = [
     { code: 101, name: 'Import One', village: 'Mirjapur', aadhaar: '123412341234', bank_name: 'SBI', ifsc: 'SBIN0002014', category: 'obc', account_holder: 'Import One', bank_branch: 'Basudevpur' },

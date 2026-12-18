@@ -36,7 +36,8 @@ const hi = {
   'Can name / number': 'कैन का नाम / नंबर', 'In use': 'चालू', 'Not in use': 'बंद', 'Over the size by': 'क्षमता से ज़्यादा',
   'No cans yet.': 'अभी कोई कैन नहीं।', 'Press "Add can" to add your first can.': '"कैन जोड़ें" दबाकर पहला कैन जोड़ें।',
   'Choose the can in Milk entry to see how full each can is.': 'हर कैन कितना भरा है देखने के लिए दूध एंट्री में कैन चुनें।',
-  'Take photo': 'फ़ोटो खींचें', 'Bank details': 'बैंक विवरण', 'Account holder name': 'खाताधारक का नाम',
+  'Take photo': 'फ़ोटो खींचें', '10-day farmer report': '10 दिन की किसान रिपोर्ट', Month: 'महीना', Days: 'दिन', 'Show per day': 'रोज़ का दिखाएं', 'Net amount': 'शुद्ध रकम',
+  'Net amount = milk − feed − advance in these days. Previous balance is not included; see Payments for the bill.': 'शुद्ध रकम = इन दिनों का दूध − आहार − एडवांस। पिछला बाकी शामिल नहीं है; बिल के लिए भुगतान देखें।', 'Bank details': 'बैंक विवरण', 'Account holder name': 'खाताधारक का नाम',
   Branch: 'शाखा', 'No bank details yet.': 'अभी बैंक विवरण नहीं है।', 'IFSC should be 11 characters, 5th is zero': 'IFSC 11 अक्षर का होता है, 5वां शून्य होता है', 'Choose photo': 'फ़ोटो चुनें', 'Remove photo': 'फ़ोटो हटाएं',
 };
 

@@ -707,6 +707,51 @@ route('GET', '/reports/farmers', function () {
     return csv_or_json("farmers-{$_GET['from']}-to-{$_GET['to']}", $rows);
 });
 
+// 10-day (or any short period) register: every farmer, milk per day, totals, deductions and net amount.
+route('GET', '/reports/period', function () {
+    current_user();
+    need($_GET, ['from', 'to']);
+    $from = $_GET['from'];
+    $dates = [];
+    $d = strtotime($from . ' 00:00:00 UTC'); $last = strtotime($_GET['to'] . ' 00:00:00 UTC');
+    if ($d === false || $last === false) throw new HttpError(400, 'Choose a period of 1 to 31 days');
+    for (; $d <= $last && count($dates) < 31; $d += 86400) $dates[] = gmdate('Y-m-d', $d);
+    if (!$dates) throw new HttpError(400, 'Choose a period of 1 to 31 days');
+    $end = end($dates);
+    $rows = q('SELECT f.id AS farmer_id, f.code, f.name, f.village, f.account_holder, f.bank_name, f.bank_account, f.ifsc,
+        COALESCE(c.qty,0) AS qty, c.avg_fat, c.avg_snf, COALESCE(c.amount,0) AS milk_amount,
+        COALESCE(fi.amount,0) AS feed_amount, COALESCE(a.amount,0) AS advance_amount
+      FROM farmers f
+      LEFT JOIN (SELECT farmer_id, sum(qty) AS qty, sum(amount) AS amount,
+                   round(sum(qty*fat)/NULLIF(sum(qty),0),2) AS avg_fat, round(sum(qty*snf)/NULLIF(sum(qty),0),2) AS avg_snf
+                 FROM collections WHERE date BETWEEN $1 AND $2 GROUP BY farmer_id) c ON c.farmer_id=f.id
+      LEFT JOIN (SELECT farmer_id, sum(amount) AS amount FROM feed_issues WHERE date BETWEEN $1 AND $2 GROUP BY farmer_id) fi ON fi.farmer_id=f.id
+      LEFT JOIN (SELECT farmer_id, sum(amount) AS amount FROM advances WHERE date BETWEEN $1 AND $2 GROUP BY farmer_id) a ON a.farmer_id=f.id
+      WHERE c.qty IS NOT NULL OR fi.amount IS NOT NULL OR a.amount IS NOT NULL OR f.active ORDER BY f.code', [$from, $end])['rows'];
+    $byFarmer = [];
+    foreach (q('SELECT farmer_id, date, sum(qty) AS qty, sum(amount) AS amount FROM collections WHERE date BETWEEN $1 AND $2 GROUP BY farmer_id, date', [$from, $end])['rows'] as $r)
+        $byFarmer[$r['farmer_id']][$r['date']] = ['qty' => (float)$r['qty'], 'amount' => (float)$r['amount']];
+    foreach ($rows as &$r) {
+        $r['days'] = (object)($byFarmer[$r['farmer_id']] ?? []);
+        $r['net'] = round($r['milk_amount'] - $r['feed_amount'] - $r['advance_amount'], 2);
+    }
+    unset($r);
+    if (($_GET['format'] ?? '') === 'csv') {
+        $flat = [];
+        foreach ($rows as $r) {
+            $o = ['code' => $r['code'], 'name' => $r['name']];
+            foreach ($dates as $dt) $o[substr($dt, 8) . '/' . substr($dt, 5, 2)] = $byFarmer[$r['farmer_id']][$dt]['amount'] ?? '';
+            $o += ['litres' => $r['qty'], 'avg_fat' => $r['avg_fat'], 'avg_snf' => $r['avg_snf'], 'milk_amount' => $r['milk_amount'],
+                'feed' => $r['feed_amount'], 'advance' => $r['advance_amount'], 'net_amount' => $r['net'],
+                'account_holder' => $r['account_holder'] ?: $r['name'], 'bank' => $r['bank_name'], 'account_no' => $r['bank_account'], 'ifsc' => $r['ifsc']];
+            $flat[] = $o;
+        }
+        send_csv("10-day-$from-to-$end", $flat);
+        return null;
+    }
+    return ok(['from' => $from, 'to' => $end, 'dates' => $dates, 'rows' => $rows]);
+});
+
 route('GET', '/reports/summary', function () {
     owner_only();
     need($_GET, ['from', 'to']);
