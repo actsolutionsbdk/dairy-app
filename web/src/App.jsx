@@ -18,6 +18,7 @@ import Sales from './pages/Sales.jsx';
 import Reports from './pages/Reports.jsx';
 import Settings from './pages/Settings.jsx';
 import Cans from './pages/Cans.jsx';
+import Farms from './pages/Farms.jsx';
 
 const NAV = [
   ['/', 'Dashboard', '📊'],
@@ -31,6 +32,7 @@ const NAV = [
   ['/rates', 'Rate chart', '📋'],
   ['/reports', 'Reports', '📈'],
   ['/settings', 'Settings', '⚙️'],
+  ['/farms', 'Farms', '🏢', 'super'],
 ];
 
 const BOTTOM = [['/', 'Home', '🏠'], ['/collection', 'Milk entry', '🥛'], ['/farmers', 'Farmers', '👨‍🌾'], ['/reports', 'Reports', '📈']];
@@ -50,6 +52,9 @@ export default function App() {
     );
   }
   const isOwner = session.user.role === 'owner';
+  const isSuper = !!session.user.super;
+  const farmName = session.farm?.name || '';
+  const allowed = (n) => !n[3] || (n[3] === 'super' ? isSuper : isOwner);
   const logout = () => {
     const n = getQueue().length;
     if (n && !confirm(`${n} ${t('milk entries are not sent to the server yet. Log out anyway? They stay on this device and are sent after you log in again.')}`)) return;
@@ -61,7 +66,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu">☰</button>
-        <strong>🥛 {t('Dairy Centre')}</strong>
+        <strong className="brand">🥛 {t('Dairy Centre')}{farmName && <small className="farm-name">{farmName}</small>}</strong>
         <span className="spacer" />
         <SyncBadge />
         <select className="lang" value={lang} onChange={(e) => setLang(e.target.value)}>
@@ -73,9 +78,9 @@ export default function App() {
       <nav className={'sidebar' + (menuOpen ? ' open' : '')} onClick={() => setMenuOpen(false)}>
         <div className="drawer-head">
           <b>🥛 {t('Dairy Centre')}</b>
-          <span>{session.user.name}</span>
+          <span>{session.user.name}{farmName ? ' · ' + farmName : ''}</span>
         </div>
-        {NAV.filter((n) => !n[3] || isOwner).map(([to, label, icon]) => (
+        {NAV.filter(allowed).map(([to, label, icon]) => (
           <NavLink key={to} to={to} end={to === '/'}>
             <span className="icon">{icon}</span> {t(label)}
           </NavLink>
@@ -106,6 +111,7 @@ export default function App() {
           <Route path="/settings" element={<Settings isOwner={isOwner} />} />
           {isOwner && <Route path="/payments" element={<Payments />} />}
           {isOwner && <Route path="/sales" element={<Sales />} />}
+          {isSuper && <Route path="/farms" element={<Farms />} />}
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

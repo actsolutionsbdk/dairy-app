@@ -31,6 +31,7 @@ if (isset($_GET['r'])) $path = '/' . trim((string)$_GET['r'], '/');
 try {
     if ($path !== '/health') {
         migrate();
+        ensure_farms();
         if ($path !== '/login') current_user(); // every other endpoint needs a login
     }
     $method = $_SERVER['REQUEST_METHOD'];

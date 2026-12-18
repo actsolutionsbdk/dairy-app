@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { q } from '../db.js';
+import { q, farmBy, inFarm } from '../db.js';
 import { sign, ownerOnly, HttpError } from '../auth.js';
 import { pick, insert, update, need } from '../crud.js';
 
@@ -8,11 +8,21 @@ export const publicRouter = Router();
 
 publicRouter.post('/login', async (req, res) => {
   const { username, password } = req.body || {};
+  const code = String(req.body?.farm || '').trim().toLowerCase() || 'main';
+  const farm = await farmBy('code', code);
+  if (!farm) throw new HttpError(401, 'No farm with this code');
+  if (!farm.active) throw new HttpError(401, 'This farm is switched off. Ask the administrator.');
+  await inFarm(farm, () => login(res, farm, username, password));
+});
+
+async function login(res, farm, username, password) {
   const { rows } = await q('SELECT * FROM users WHERE username=$1 AND active', [String(username || '').trim().toLowerCase()]);
   const u = rows[0];
   if (!u || !bcrypt.compareSync(String(password || ''), u.password_hash)) throw new HttpError(401, 'Wrong username or password');
-  res.json({ token: sign(u), user: { id: u.id, name: u.name, role: u.role, username: u.username } });
-});
+  const zuper = farm.id === 1 && !!u.is_super;
+  res.json({ token: sign(u), user: { id: u.id, name: u.name, role: u.role, username: u.username, super: zuper },
+    farm: { id: farm.id, code: farm.code, name: farm.name } });
+}
 
 export const core = Router();
 

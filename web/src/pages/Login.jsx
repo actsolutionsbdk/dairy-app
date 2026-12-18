@@ -5,7 +5,7 @@ import { Msg, useAction } from '../ui.jsx';
 
 export default function Login({ onLogin }) {
   const { t, lang, setLang } = useT();
-  const [f, setF] = useState({ username: '', password: '', server: getServer() });
+  const [f, setF] = useState({ farm: localStorage.getItem('dairy.farm') || '', username: '', password: '', server: getServer() });
   const [showPw, setShowPw] = useState(false);
   const { msg, busy, run } = useAction();
   const native = isNativeApp() || !!getServer();
@@ -15,7 +15,9 @@ export default function Login({ onLogin }) {
     e.preventDefault();
     run(async () => {
       if (native) setServer(f.server.trim());
-      const s = await post('/login', { username: f.username, password: f.password });
+      const farm = f.farm.trim().toLowerCase();
+      const s = await post('/login', { farm, username: f.username, password: f.password });
+      localStorage.setItem('dairy.farm', farm);
       onLogin(s);
     });
   };
@@ -47,6 +49,9 @@ export default function Login({ onLogin }) {
             <input value={f.server} onChange={set('server')} placeholder={t('Server address') + ' (https://…)'} inputMode="url" autoCapitalize="none" />
           </label>
         )}
+        <label className="ifield"><span className="ico">🏢</span>
+          <input value={f.farm} onChange={set('farm')} placeholder={t('Farm code (leave empty for main farm)')} autoCapitalize="none" autoComplete="organization" />
+        </label>
         <label className="ifield"><span className="ico">👤</span>
           <input value={f.username} onChange={set('username')} placeholder={t('Username')} autoCapitalize="none" autoComplete="username" autoFocus required />
         </label>

@@ -1,8 +1,10 @@
 // Offline support: keeps the last server answers on the device, queues milk entries made without
 // internet, and sends them to the server when the connection comes back.
 const CACHE = 'dairy.cache.';
-const QUEUE = 'dairy.queue';
-const FAILED = 'dairy.failed';
+// Unsent entries are kept per farm, so they are only ever sent to the farm they were made for.
+const farmSuffix = () => { try { const c = JSON.parse(localStorage.getItem('dairy.session'))?.farm?.code; return c && c !== 'main' ? '.' + c : ''; } catch { return ''; } };
+const queueKey = () => 'dairy.queue' + farmSuffix();
+const failedKey = () => 'dairy.failed' + farmSuffix();
 
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const write = (k, v) => {
@@ -16,7 +18,7 @@ const write = (k, v) => {
 // ---------- status (online / pending count) ----------
 const state = { online: navigator.onLine !== false, syncing: false };
 const subs = new Set();
-export const getStatus = () => ({ ...state, pending: getQueue().length, failed: read(FAILED, []) });
+export const getStatus = () => ({ ...state, pending: getQueue().length, failed: read(failedKey(), []) });
 export function subscribe(fn) { subs.add(fn); return () => subs.delete(fn); }
 const emit = () => { const s = getStatus(); subs.forEach((f) => f(s)); };
 export function markOnline(v) { if (state.online !== v) { state.online = v; emit(); if (v) setTimeout(syncNow, 300); } }
@@ -29,10 +31,10 @@ export function clearCache() {
 }
 
 // ---------- queue ----------
-export const getQueue = () => read(QUEUE, []);
-const setQueue = (q) => { write(QUEUE, q); emit(); };
+export const getQueue = () => read(queueKey(), []);
+const setQueue = (q) => { write(queueKey(), q); emit(); };
 export const isLocalId = (id) => String(id).startsWith('local-');
-export function dismissFailed() { write(FAILED, []); emit(); }
+export function dismissFailed() { write(failedKey(), []); emit(); }
 
 const params = (path) => Object.fromEntries(new URLSearchParams(path.split('?')[1] || ''));
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -162,7 +164,7 @@ export async function syncNow() {
       } catch (e) {
         if (e.offline) { markOnline(false); break; }
         const f = farmerById(item.body?.farmer_id);
-        write(FAILED, [...read(FAILED, []), { ...item, error: e.message, who: f ? `${f.code} ${f.name}` : '' }]);
+        write(failedKey(), [...read(failedKey(), []), { ...item, error: e.message, who: f ? `${f.code} ${f.name}` : '' }]);
       }
       q = getQueue().filter((x) => x.id !== item.id);
       setQueue(q);
