@@ -171,14 +171,10 @@ function PeriodReport({ settings }) {
     { key: 'qty', label: t('Litres'), num: true, render: (r) => <b>{num(r.qty)}</b>, text: (r) => num(r.qty) },
     { key: 'avg_fat', label: t('Fat'), num: true }, { key: 'avg_snf', label: t('SNF'), num: true },
     { key: 'milk_amount', label: t('Milk'), num: true, render: (r) => rs(r.milk_amount), text: (r) => rs(r.milk_amount) },
-    { key: 'deduct', label: t('Feed + advance'), num: true,
-      render: (r) => (r.feed_amount + r.advance_amount ? <span className="danger">−{rs(r.feed_amount + r.advance_amount)}</span> : <span className="nil">–</span>),
-      text: (r) => (r.feed_amount + r.advance_amount ? '-' + rs(r.feed_amount + r.advance_amount) : '') },
     { key: 'net', label: t('Net amount'), num: true, render: (r) => <span className={'net' + (r.net < 0 ? ' neg' : '')}>{rs(r.net)}</span>, text: (r) => rs(r.net) },
   ];
   const foot = {
-    name: `${t('Total')} (${rows?.length || 0})`, qty: num(sum(rows, 'qty')), milk_amount: rs(sum(rows, 'milk_amount')),
-    deduct: rs(sum(rows, 'feed_amount') + sum(rows, 'advance_amount')), net: rs(sum(rows, 'net')),
+    name: `${t('Total')} (${rows?.length || 0})`, qty: num(sum(rows, 'qty')), milk_amount: rs(sum(rows, 'milk_amount')), net: rs(sum(rows, 'net')),
     ...Object.fromEntries(dates.map((d) => [d, num(dayTotal(d), show === 'amount' ? 0 : 2)])),
   };
   const periodLabel = `${shortDate(from)} – ${shortDate(to)} ${from.slice(0, 4)}`;
@@ -187,7 +183,6 @@ function PeriodReport({ settings }) {
     <h1>${esc(settings?.centre_name)}</h1><h2>${esc(title)} (${show === 'amount' ? '₹ per day' : 'litres per day'})</h2>
     ${tableHtml(cols, rows || [])}
     <table><tr class="total"><td>${t('Total')}: ${num(sum(rows, 'qty'))} L</td><td class="num">${t('Milk')} ${rs(sum(rows, 'milk_amount'))}</td>
-    <td class="num">${t('Feed + advance')} ${rs(sum(rows, 'feed_amount') + sum(rows, 'advance_amount'))}</td>
     <td class="num">${t('Net amount')} ${rs(sum(rows, 'net'))}</td></tr></table>`);
 
   return (
@@ -205,7 +200,7 @@ function PeriodReport({ settings }) {
             [t('Farmers'), all.filter((r) => r.qty).length, 'c-blue'],
             [t('Milk'), `${num(sum(all, 'qty'))} L`, 'c-teal', `${t('Avg per day')} ${num(sum(all, 'qty') / (dates.length || 1))} L`],
             [t('Milk amount'), rs(sum(all, 'milk_amount')), 'c-amber'],
-            [t('Net amount'), rs(sum(all, 'net')), 'c-green', `${t('Feed + advance')} −${rs(sum(all, 'feed_amount') + sum(all, 'advance_amount'))}`],
+            [t('Net amount'), rs(sum(all, 'net')), 'c-green'],
           ]} />
           <Toolbar csv={downloadUrl(path + '&format=csv')} onPrint={print}><Search value={q} onChange={setQ} /></Toolbar>
           {rows.length ? (
