@@ -96,7 +96,7 @@ export default function Collection({ isOwner }) {
       setLast(full);
       const canNote = can && !editing && can.filled + +saved.qty >= can.capacity
         ? ` · ⚠ ${t('Can')} ${can.name} ${t('is full')} (${num(can.filled + +saved.qty)}/${num(can.capacity)} L)` : '';
-      setMsg({ ok: true, text: `✓ ${farmer.name}: ${saved.qty} L × ₹${saved.rate} = ${rs(saved.amount)}${canNote}` });
+      setMsg({ ok: true, text: `${saved._pending ? '📱 ' + t('Saved on this device, will sync when online') + ' · ' : '✓ '}${farmer.name}: ${saved.qty} L × ₹${saved.rate} = ${rs(saved.amount)}${canNote}` });
       setForm(blank());
       setPicked(null);
       setEditing(null);
@@ -233,7 +233,7 @@ export default function Collection({ isOwner }) {
               rows={rows && shown}
               cols={[
                 { key: 'farmer_code', label: t('Code') },
-                { key: 'farmer_name', label: t('Name') },
+                { key: 'farmer_name', label: t('Name'), render: (r) => <>{r.farmer_name}{r._pending && <span className="badge pending" title={t('Waiting to sync')}>⏳ {t('not synced')}</span>}</> },
                 { key: 'qty', label: t('Litres'), num: true, render: (r) => <b>{num(r.qty)}</b> },
                 ...((cans || []).length ? [{ key: 'can_name', label: t('Can') }] : []),
                 { key: 'fat', label: t('Fat'), num: true },

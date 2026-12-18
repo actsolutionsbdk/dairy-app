@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
-import { getSession, setSession } from './api.js';
+import { getSession, setSession, warmCache } from './api.js';
+import { startAutoSync, getQueue, clearCache } from './offline.js';
+import SyncBadge from './SyncBadge.jsx';
 import { useT, LANGS } from './i18n.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -38,6 +40,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { t, lang, setLang } = useT();
   const nav = useNavigate();
+  useEffect(() => { if (session) { startAutoSync(); warmCache(); } }, [session]);
 
   if (!session) {
     return (
@@ -47,7 +50,12 @@ export default function App() {
     );
   }
   const isOwner = session.user.role === 'owner';
-  const logout = () => { setSession(null); setS(null); };
+  const logout = () => {
+    const n = getQueue().length;
+    if (n && !confirm(`${n} ${t('milk entries are not sent to the server yet. Log out anyway? They stay on this device and are sent after you log in again.')}`)) return;
+    clearCache();
+    setSession(null); setS(null);
+  };
 
   return (
     <div className="app">
@@ -55,6 +63,7 @@ export default function App() {
         <button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu">☰</button>
         <strong>🥛 {t('Dairy Centre')}</strong>
         <span className="spacer" />
+        <SyncBadge />
         <select className="lang" value={lang} onChange={(e) => setLang(e.target.value)}>
           {LANGS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>

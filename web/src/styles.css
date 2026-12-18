@@ -326,3 +326,20 @@ button.icon:hover { background: #e3f1e9; }
 @media print { .bottom-nav, .backdrop { display: none !important; } }
 .avatar { aspect-ratio: 1 / 1; box-sizing: border-box; overflow: hidden; line-height: 1; padding: 0 !important; }
 .btn.pdf { background: #fff4f2; border-color: #f0c4bc; color: #b3261e; }
+
+/* Sync badge */
+.sync-wrap { position: relative; }
+.sync-badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; border: 0; }
+.sync-badge i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.sync-badge.on { background: rgba(255,255,255,.18); color: #fff; } .sync-badge.on i { background: #7CFC9A; }
+.sync-badge.wait { background: #fff4d6; color: #8a5a00; } .sync-badge.wait i { background: #f0a020; }
+.sync-badge.off { background: #fde2df; color: #a1271c; } .sync-badge.off i { background: #e0453a; }
+.sync-badge b { background: #a1271c; color: #fff; border-radius: 999px; padding: 0 6px; font-size: 11px; }
+.sync-pop { position: absolute; right: 0; top: calc(100% + 8px); width: min(320px, 90vw); background: #fff; color: var(--text); border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.2); padding: 14px; z-index: 60; font-size: 14px; }
+.sync-pop p { margin: 0 0 8px; }
+.sync-failed { background: #fbeeec; border-radius: 8px; padding: 8px; margin-bottom: 8px; font-size: 13px; }
+.sync-failed ul { margin: 6px 0; padding-left: 18px; }
+.badge.pending { background: #fff4d6; color: #8a5a00; }
+@media (max-width: 760px) { .topbar .lang { max-width: 84px; } .sync-badge { padding: 4px 8px; } }
+@media (max-width: 760px) { .topbar > button.link { display: none; } .topbar strong { white-space: nowrap; font-size: 16px; } }

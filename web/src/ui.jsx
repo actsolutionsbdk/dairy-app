@@ -12,6 +12,7 @@ export function useLoad(path, deps = []) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, ...deps]);
   useEffect(load, [load]);
+  useEffect(() => { window.addEventListener('dairy-synced', load); return () => window.removeEventListener('dairy-synced', load); }, [load]);
   return [data, load, error, setData];
 }
 
