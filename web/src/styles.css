@@ -207,3 +207,52 @@ tr.click { cursor: pointer; } tr.click:hover { background: #f6f9f7; }
   .pl-row { grid-template-columns: 1fr auto; } .pl-bar { display: none; }
   .search { max-width: none; flex: 1; }
 }
+
+/* Milk entry */
+.entry-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+.date-pick { position: relative; padding: 0 16px; cursor: pointer; min-width: 170px; text-align: center; }
+.date-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.shift-toggle { display: flex; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 4px; gap: 4px; }
+.shift-toggle button { border: 0; border-radius: 9px; padding: 9px 18px; font-size: 15px; font-weight: 600; background: transparent; display: flex; gap: 6px; align-items: center; color: var(--muted); }
+.shift-toggle button.on.M { background: #fff1d6; color: #9a5b00; } .shift-toggle button.on.E { background: #e3e8fb; color: #2f3f8f; }
+.shift-toggle span { font-size: 20px; }
+.can-pick { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.can-pick select { width: auto; }
+.tile b small { font-size: 13px; color: var(--muted); font-weight: 400; }
+.entry-card { border-top: 4px solid var(--green); }
+.entry-card.editing { border-top-color: #d9922e; background: #fffdf7; }
+.entry-card .hint { font-size: 13px; }
+.entry2 { display: grid; grid-template-columns: minmax(260px, 1.2fr) minmax(260px, 1.3fr) minmax(200px, .9fr); gap: 16px; align-items: stretch; }
+.farmer-box { display: flex; flex-direction: column; gap: 10px; }
+.farmer-search { position: relative; }
+.farmer-search input, .nums input { font-size: 20px; padding: 12px; width: 100%; border-radius: 10px; }
+.farmer-card { flex: 1; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #f4f7f5; border: 2px dashed #d5ddd8; min-height: 84px; }
+.farmer-card.ok { background: #edf6f0; border: 2px solid #9fd0b2; }
+.farmer-card.bad { background: #fbeeec; border-color: #f0b8b0; }
+.farmer-card p { margin: 0; }
+.farmer-card b { display: block; font-size: 18px; } .farmer-card span { display: block; color: var(--muted); font-size: 13px; }
+.nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-content: start; }
+.nums .field span { font-size: 13px; font-weight: 600; color: var(--text); }
+.amount-box { display: flex; flex-direction: column; gap: 2px; background: linear-gradient(135deg, #1f6f4a, #2e8b5e); color: #fff; border-radius: 14px; padding: 14px; }
+.amount-box > span { font-size: 12px; opacity: .8; }
+.amount-box .rate { font-size: 18px; margin-bottom: 6px; } .amount-box .amt { font-size: 30px; margin-bottom: 10px; }
+.amount-box button.primary { background: #fff; color: var(--green); border-color: #fff; font-weight: 700; width: 100%; }
+.amount-box button.primary:hover { background: #e3f1e9; }
+.amount-box button:not(.primary) { margin-top: 6px; background: transparent; color: #fff; border-color: rgba(255,255,255,.6); }
+button.icon { background: none; border: 0; padding: 4px 6px; font-size: 16px; border-radius: 6px; }
+button.icon:hover { background: #e3f1e9; }
+.missing { margin-top: 14px; padding: 12px; background: #fff8ec; border-radius: var(--radius); }
+.missing p { margin: 0 0 8px; font-weight: 600; }
+.missing .chips button { background: #fff; }
+@media (max-width: 1000px) { .entry2 { grid-template-columns: 1fr 1fr; } .farmer-box { grid-column: 1 / -1; } }
+@media (max-width: 700px) {
+  .entry2 { grid-template-columns: 1fr; }
+  .entry-top { gap: 8px; } .entry-top .stepper { flex: 1; } .date-pick { min-width: 0; flex: 1; padding: 0 6px; }
+  .shift-toggle { flex: 1; } .shift-toggle button { flex: 1; justify-content: center; padding: 9px 8px; }
+  .can-pick { width: 100%; } .can-pick select { flex: 1; }
+  .entry-card .hint { display: none; }
+  .amount-box { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; }
+  .amount-box .rate, .amount-box .amt { margin: 0; text-align: right; } .amount-box .amt { font-size: 24px; }
+  .amount-box button { grid-column: 1 / -1; margin-top: 8px; }
+}
+@media (max-width: 700px) { .entry-top .stepper { flex: 1 1 100%; } .entry-top .shift-toggle { flex: 1 1 100%; } }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { get, post, put, del } from '../api.js';
 import { useT } from '../i18n.jsx';
 import { Card, Field, Input, Select, Msg, Table, useAction, useLoad, sum } from '../ui.jsx';
-import { today, currentShift, rs, num } from '../util.js';
+import { today, currentShift, rs, num, addDays } from '../util.js';
 import { printSlip, slipText, whatsappLink } from '../print.js';
 import { FarmerPhoto } from '../photo.jsx';
 
@@ -68,14 +68,15 @@ export default function Collection({ isOwner }) {
   // Live rate preview.
   useEffect(() => {
     setPreview(null);
-    if (form.fat === '' || form.snf === '') return;
+    const snf = form.snf === '' ? settings?.default_snf ?? '' : form.snf;
+    if (form.fat === '' || snf === '') return;
     const h = setTimeout(() => {
-      get(`/rate?milk_type=${form.milk_type}&date=${date}&fat=${form.fat}&snf=${form.snf}`)
+      get(`/rate?milk_type=${form.milk_type}&date=${date}&fat=${form.fat}&snf=${snf}`)
         .then((r) => setPreview(r.rate))
         .catch(() => {});
     }, 250);
     return () => clearTimeout(h);
-  }, [form.fat, form.snf, form.milk_type, date]);
+  }, [form.fat, form.snf, form.milk_type, date, settings?.default_snf]);
 
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   const next = (k) => (e) => {
@@ -116,61 +117,102 @@ export default function Collection({ isOwner }) {
   };
 
   const missing = (farmers || []).filter((f) => !(rows || []).some((r) => r.farmer_id === f.id));
+  const [q, setQ] = useState('');
+  const shown = (rows || []).filter((r) => !q || String(r.farmer_code).startsWith(q.trim()) || r.farmer_name.toLowerCase().includes(q.trim().toLowerCase()));
+  const totalQty = sum(rows, 'qty');
+  const avgFat = totalQty ? Math.round((rows || []).reduce((a, r) => a + r.qty * r.fat, 0) / totalQty * 100) / 100 : 0;
+  const isToday = date === today();
+  const dayLabel = new Date(date + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const amountNow = preview != null && form.qty ? preview * form.qty : null;
+  const pickMissing = (f) => { choose(f); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   return (
     <>
-      <Card title={t('Milk entry')}>
-        <div className="row">
-          <Field label={t('Date')}><Input type="date" value={date} onChange={setDate} max={isOwner ? undefined : today()} /></Field>
-          <Field label={t('Shift')}>
-            <div className="seg">
-              {[['M', t('Morning')], ['E', t('Evening')]].map(([k, l]) => (
-                <button key={k} className={shift === k ? 'on' : ''} onClick={() => setShift(k)}>{l}</button>
-              ))}
-            </div>
-          </Field>
-          {activeCans.length > 0 && (
-            <Field label={t('Can')}>
-              <Select value={canId} onChange={chooseCan} options={[['', '—'], ...activeCans.map((c) => [String(c.id),
-                `${c.name} · ${num(c.filled)}/${num(c.capacity)} L${c.filled >= c.capacity ? ' ✔ ' + t('full') : ''}`])]} />
-            </Field>
-          )}
-          {can && (
-            <div className="can-mini" title={`${num(can.filled)}/${num(can.capacity)} L`}>
-              <div className={'bar' + (can.filled >= can.capacity ? ' full' : '')}><div style={{ width: Math.min(100, can.filled / can.capacity * 100) + '%' }} /></div>
-              <span className="muted">{num(Math.max(0, can.capacity - can.filled))} L {t('left')}</span>
-            </div>
-          )}
+      <div className="entry-top">
+        <div className="stepper">
+          <button onClick={() => setDate(addDays(date, -1))} aria-label="Previous day">◀</button>
+          <label className="date-pick"><b>{dayLabel}</b>
+            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} max={isOwner ? undefined : today()} />
+          </label>
+          <button onClick={() => setDate(addDays(date, 1))} disabled={!isOwner && isToday} aria-label="Next day">▶</button>
         </div>
-        <div className="entry">
-          <Field label={t('Farmer: code / name / mobile')} className="code farmer-search">
-            <Input ref={refs.code} value={form.code} onChange={(v) => { setPicked(null); setHi(0); set('code')(v); }}
-              onKeyDown={onFarmerKey} autoFocus autoComplete="off" placeholder="12 / Sunita / 98…" />
-            {matches.length > 0 && (
-              <ul className="suggest" role="listbox">
-                {matches.map((f, i) => (
-                  <li key={f.id} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''}
-                    onMouseDown={(e) => { e.preventDefault(); choose(f); }} onMouseEnter={() => setHi(i)}>
-                    <FarmerPhoto farmer={f} size={30} /><b>{f.code}</b> {f.name}<span className="muted">{[f.village, f.phone].filter(Boolean).join(' · ')}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Field>
-          <div className="farmer-name">{query
-            ? (farmer ? <><FarmerPhoto farmer={farmer} size={56} /><span>{`${farmer.code} · ${farmer.name}${farmer.village ? ' · ' + farmer.village : ''}${farmer.phone ? ' · ' + farmer.phone : ''}`}</span></>
-              : matches.length ? '↓ ' + t('Choose a farmer from the list') : '❌ ' + t('No farmer found'))
-            : t('Farmer') + ' → ' + t('Litres') + ' → ' + t('Fat') + ' → ' + t('SNF') + ' → Enter'}</div>
-          <Field label={t('Litres')}><Input ref={refs.qty} value={form.qty} onChange={set('qty')} inputMode="decimal" onKeyDown={next('fat')} /></Field>
-          <Field label={t('Fat')}><Input ref={refs.fat} value={form.fat} onChange={set('fat')} inputMode="decimal" onKeyDown={next('snf')} /></Field>
-          <Field label={t('SNF')}><Input ref={refs.snf} value={form.snf} onChange={set('snf')} inputMode="decimal" placeholder={String(settings?.default_snf ?? '')} onKeyDown={next('save')} /></Field>
-          <div className="preview">
-            {preview != null && (
-              <>₹{preview}/L{form.qty ? <b> = {rs(preview * form.qty)}</b> : null}</>
+        {!isToday && <button className="link" onClick={() => setDate(today())}>{t('Today')}</button>}
+        <div className="shift-toggle">
+          {[['M', '🌅', t('Morning')], ['E', '🌇', t('Evening')]].map(([k, icon, l]) => (
+            <button key={k} className={shift === k ? 'on ' + k : ''} onClick={() => setShift(k)}><span>{icon}</span>{l}</button>
+          ))}
+        </div>
+        {activeCans.length > 0 && (
+          <div className="can-pick">
+            <span>🪣</span>
+            <Select value={canId} onChange={chooseCan} options={[['', t('Can') + ': —'], ...activeCans.map((c) => [String(c.id),
+              `${c.name} · ${num(c.filled)}/${num(c.capacity)} L${c.filled >= c.capacity ? ' ✔ ' + t('full') : ''}`])]} />
+            {can && (
+              <div className="can-mini" title={`${num(can.filled)}/${num(can.capacity)} L`}>
+                <div className={'bar' + (can.filled >= can.capacity ? ' full' : '')}><div style={{ width: Math.min(100, can.filled / can.capacity * 100) + '%' }} /></div>
+                <span className="muted">{num(Math.max(0, can.capacity - can.filled))} L {t('left')}</span>
+              </div>
             )}
           </div>
-          <button className="primary big" onClick={save} disabled={busy}>{editing ? t('Save') : t('Add')}</button>
-          {editing && <button onClick={() => { setEditing(null); setForm(blank()); }}>{t('Cancel')}</button>}
+        )}
+      </div>
+
+      <div className="tiles report-tiles">
+        <div className="tile c-blue"><span>{t('Entries')}</span><b>{rows?.length ?? 0}<small> / {farmers?.length ?? 0}</small></b></div>
+        <div className="tile c-teal"><span>{t('Milk')}</span><b>{num(totalQty)} L</b></div>
+        <div className="tile c-amber"><span>{t('Avg fat')}</span><b>{avgFat ? num(avgFat) + '%' : '–'}</b></div>
+        <div className="tile c-green"><span>{t('Amount')}</span><b>{rs(sum(rows, 'amount'))}</b></div>
+      </div>
+
+      <section className={'card entry-card' + (editing ? ' editing' : '')}>
+        <div className="card-head">
+          <h2>{editing ? '✏️ ' + t('Edit entry') : '🥛 ' + t('Milk entry')}</h2>
+          <span className="muted hint">{t('Farmer') + ' → ' + t('Litres') + ' → ' + t('Fat') + ' → ' + t('SNF') + ' → Enter'}</span>
+        </div>
+        <div className="entry2">
+          <div className="farmer-box">
+            <Field label={t('Farmer: code / name / mobile')} className="farmer-search">
+              <Input ref={refs.code} value={form.code} onChange={(v) => { setPicked(null); setHi(0); set('code')(v); }}
+                onKeyDown={onFarmerKey} autoFocus autoComplete="off" placeholder="12 / Sunita / 98…" />
+              {matches.length > 0 && (
+                <ul className="suggest" role="listbox">
+                  {matches.map((f, i) => (
+                    <li key={f.id} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''}
+                      onMouseDown={(e) => { e.preventDefault(); choose(f); }} onMouseEnter={() => setHi(i)}>
+                      <FarmerPhoto farmer={f} size={30} /><b>{f.code}</b> {f.name}<span className="muted">{[f.village, f.phone].filter(Boolean).join(' · ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Field>
+            <div className={'farmer-card' + (farmer ? ' ok' : query ? ' bad' : '')}>
+              {farmer ? (
+                <>
+                  <FarmerPhoto farmer={farmer} size={64} />
+                  <div>
+                    <b>{farmer.name}</b>
+                    <span>#{farmer.code}{farmer.village ? ' · ' + farmer.village : ''}</span>
+                    {farmer.phone && <span>📞 {farmer.phone}</span>}
+                  </div>
+                </>
+              ) : query ? (
+                <p>{matches.length ? '↑ ' + t('Choose a farmer from the list') : '❌ ' + t('No farmer found')}</p>
+              ) : <p className="muted">👨‍🌾 {t('Type a code, name or mobile number')}</p>}
+            </div>
+          </div>
+          <div className="nums">
+            <Field label={'🥛 ' + t('Litres')}><Input ref={refs.qty} value={form.qty} onChange={set('qty')} inputMode="decimal" onKeyDown={next('fat')} placeholder="0.0" /></Field>
+            <Field label={'🧈 ' + t('Fat') + ' %'}><Input ref={refs.fat} value={form.fat} onChange={set('fat')} inputMode="decimal" onKeyDown={next('snf')} placeholder="0.0" /></Field>
+            <Field label={'🔬 ' + t('SNF') + ' %'}><Input ref={refs.snf} value={form.snf} onChange={set('snf')} inputMode="decimal" placeholder={String(settings?.default_snf ?? '')} onKeyDown={next('save')} /></Field>
+          </div>
+          <div className="amount-box">
+            <span>{t('Rate')}</span>
+            <b className="rate">{preview != null ? `₹${preview}/L` : '—'}</b>
+            <span>{t('Amount')}</span>
+            <b className="amt">{amountNow != null ? rs(amountNow) : '₹0.00'}</b>
+            <button className="primary big" onClick={save} disabled={busy}>{editing ? '✓ ' + t('Save') : '＋ ' + t('Add')}</button>
+            {editing && <button onClick={() => { setEditing(null); setForm(blank()); }}>{t('Cancel')}</button>}
+          </div>
         </div>
         <Msg msg={msg} />
         {last && (
@@ -179,32 +221,44 @@ export default function Collection({ isOwner }) {
             {last.phone && <a className="btn" href={whatsappLink(last.phone, slipText(settings, last))} target="_blank" rel="noreferrer">💬 WhatsApp</a>}
           </div>
         )}
-      </Card>
+      </section>
 
-      <Card title={`${t("Today's entries")} (${rows?.length ?? 0})`}>
-        <Table
-          rows={rows}
-          cols={[
-            { key: 'farmer_code', label: t('Code') },
-            { key: 'farmer_name', label: t('Name') },
-            { key: 'qty', label: t('Litres'), num: true },
-            ...((cans || []).length ? [{ key: 'can_name', label: t('Can') }] : []),
-            { key: 'fat', label: t('Fat'), num: true },
-            { key: 'snf', label: t('SNF'), num: true },
-            { key: 'rate', label: t('Rate'), num: true },
-            { key: 'amount', label: t('Amount'), num: true, render: (r) => rs(r.amount) },
-            { key: 'act', label: '', render: (r) => (
-              <span className="actions">
-                <button className="link" onClick={() => edit(r)}>{t('Edit')}</button>
-                <button className="link" onClick={() => printSlip(settings, r)}>🖨</button>
-                {isOwner && <button className="link danger" onClick={() => remove(r)}>{t('Delete')}</button>}
-              </span>
-            ) },
-          ]}
-          foot={{ farmer_name: t('Total'), qty: num(sum(rows, 'qty')), amount: rs(sum(rows, 'amount')) }}
-        />
+      <Card title={`${shift === 'M' ? '🌅' : '🌇'} ${isToday ? t("Today's entries") : t('Entries')} (${rows?.length ?? 0})`}
+        actions={rows?.length > 0 && (
+          <label className="search"><span>🔍</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search farmer: code / name')} /></label>
+        )}>
+        {rows && !rows.length ? <div className="empty">🥛<p>{t('No milk entered yet in this shift')}</p></div> : (
+          <div className="report-table">
+            <Table
+              rows={rows && shown}
+              cols={[
+                { key: 'farmer_code', label: t('Code') },
+                { key: 'farmer_name', label: t('Name') },
+                { key: 'qty', label: t('Litres'), num: true, render: (r) => <b>{num(r.qty)}</b> },
+                ...((cans || []).length ? [{ key: 'can_name', label: t('Can') }] : []),
+                { key: 'fat', label: t('Fat'), num: true },
+                { key: 'snf', label: t('SNF'), num: true },
+                { key: 'rate', label: t('Rate'), num: true },
+                { key: 'amount', label: t('Amount'), num: true, render: (r) => <span className="net">{rs(r.amount)}</span> },
+                { key: 'act', label: '', render: (r) => (
+                  <span className="actions">
+                    <button className="icon" title={t('Edit')} onClick={() => edit(r)}>✏️</button>
+                    <button className="icon" title={t('Print slip')} onClick={() => printSlip(settings, r)}>🖨</button>
+                    {isOwner && <button className="icon" title={t('Delete')} onClick={() => remove(r)}>🗑</button>}
+                  </span>
+                ) },
+              ]}
+              foot={{ farmer_name: `${t('Total')} (${shown.length})`, qty: num(sum(shown, 'qty')), amount: rs(sum(shown, 'amount')) }}
+            />
+          </div>
+        )}
         {rows && missing.length > 0 && (
-          <p className="muted">Not yet entered: {missing.map((f) => `${f.code} ${f.name}`).join(', ')}</p>
+          <div className="missing">
+            <p>⏳ {t('Not yet entered')} ({missing.length}) <span className="muted">— {t('tap a name to enter milk')}</span></p>
+            <div className="chips">
+              {missing.map((f) => <button key={f.id} onClick={() => pickMissing(f)}><b>{f.code}</b> {f.name}</button>)}
+            </div>
+          </div>
         )}
       </Card>
     </>
