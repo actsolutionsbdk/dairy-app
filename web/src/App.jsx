@@ -31,6 +31,8 @@ const NAV = [
   ['/settings', 'Settings', '⚙️'],
 ];
 
+const BOTTOM = [['/', 'Home', '🏠'], ['/collection', 'Milk entry', '🥛'], ['/farmers', 'Farmers', '👨‍🌾'], ['/reports', 'Reports', '📈']];
+
 export default function App() {
   const [session, setS] = useState(getSession());
   const [menuOpen, setMenuOpen] = useState(false);
@@ -60,11 +62,25 @@ export default function App() {
         <button className="link" onClick={logout}>{t('Log out')}</button>
       </header>
       <nav className={'sidebar' + (menuOpen ? ' open' : '')} onClick={() => setMenuOpen(false)}>
+        <div className="drawer-head">
+          <b>🥛 {t('Dairy Centre')}</b>
+          <span>{session.user.name}</span>
+        </div>
         {NAV.filter((n) => !n[3] || isOwner).map(([to, label, icon]) => (
           <NavLink key={to} to={to} end={to === '/'}>
             <span className="icon">{icon}</span> {t(label)}
           </NavLink>
         ))}
+        <button className="drawer-logout" onClick={logout}>🚪 {t('Log out')}</button>
+      </nav>
+      {menuOpen && <div className="backdrop" onClick={() => setMenuOpen(false)} />}
+      <nav className="bottom-nav">
+        {BOTTOM.map(([to, label, icon]) => (
+          <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenuOpen(false)}>
+            <span>{icon}</span>{t(label)}
+          </NavLink>
+        ))}
+        <button className={menuOpen ? 'on' : ''} onClick={() => setMenuOpen(!menuOpen)}><span>☰</span>{t('More')}</button>
       </nav>
       <main className="content">
         <Routes>
