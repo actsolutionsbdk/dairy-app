@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { getSession, setSession, warmCache } from './api.js';
 import { startAutoSync, getQueue, clearCache } from './offline.js';
 import SyncBadge from './SyncBadge.jsx';
@@ -19,12 +19,14 @@ import Reports from './pages/Reports.jsx';
 import Settings from './pages/Settings.jsx';
 import Cans from './pages/Cans.jsx';
 import Farms from './pages/Farms.jsx';
+import Preview from './pages/Preview.jsx';
 
 const NAV = [
   ['/', 'Dashboard', '📊'],
   ['/collection', 'Milk entry', '🥛'],
   ['/farmers', 'Farmers', '👨‍🌾'],
   ['/cans', 'Milk cans', '🪣'],
+  ['/preview', 'Milk preview', '🖥️'],
   ['/feed', 'Cattle feed', '🌾'],
   ['/payments', 'Payments', '💰', 'owner'],
   ['/cattle', 'My cattle', '🐄'],
@@ -42,15 +44,17 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { t, lang, setLang } = useT();
   const nav = useNavigate();
+  const onPreview = useLocation().pathname === '/preview';
   useEffect(() => { if (session) { startAutoSync(); warmCache(); } }, [session]);
 
   if (!session) {
     return (
       <Routes>
-        <Route path="*" element={<Login onLogin={(s) => { setSession(s); setS(s); nav('/'); }} />} />
+        <Route path="*" element={<Login onLogin={(s) => { setSession(s); setS(s); if (!onPreview) nav('/'); }} />} />
       </Routes>
     );
   }
+  if (onPreview) return <Preview onExpired={() => { nav('/preview', { replace: true }); setS(null); }} />; // full screen, without the menu
   const isOwner = session.user.role === 'owner';
   const isSuper = !!session.user.super;
   const farmName = session.farm?.name || '';

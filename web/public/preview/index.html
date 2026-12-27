@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Milk preview</title>
+    <!-- Gives the milk preview the short address /preview. A real folder, so it also works on IIS without URL Rewrite. -->
+    <script>location.replace(location.pathname.replace(/preview(\/(index\.html)?)?$/, '') + '#/preview');</script>
+  </head>
+  <body><a href="/#/preview">Milk preview</a></body>
+</html>
