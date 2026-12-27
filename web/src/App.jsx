@@ -45,7 +45,8 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { t, lang, setLang } = useT();
   const nav = useNavigate();
-  const onPreview = useLocation().pathname === '/preview';
+  const { pathname } = useLocation();
+  const onPreview = pathname === '/preview';
   useEffect(() => { if (session) { startAutoSync(); warmCache(); } }, [session]);
 
   if (!session) {
@@ -68,7 +69,7 @@ export default function App() {
   };
 
   return (
-    <div className="app">
+    <div className={'app' + (pathname === '/collection' ? ' wide' : '')}>
       <header className="topbar">
         <button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)} aria-label={t('Menu')}>☰</button>
         <strong className="brand">🥛 {t('Dairy Centre')}{farmName && <small className="farm-name">{farmName}</small>}</strong>

@@ -219,7 +219,7 @@ export default function Collection({ isOwner }) {
                 <ul className="suggest" role="listbox">
                   {matches.map((f, i) => (
                     <li key={f.id} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''}
-                      onMouseDown={(e) => { e.preventDefault(); choose(f); }} onMouseEnter={() => setHi(i)}>
+                      onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.preventDefault(); choose(f); }} onMouseEnter={() => setHi(i)}>
                       <FarmerPhoto farmer={f} size={30} /><b>{f.code}</b> {who(f)}<span className="muted">{[f.village, f.phone].filter(Boolean).join(' · ')}</span>
                     </li>
                   ))}
