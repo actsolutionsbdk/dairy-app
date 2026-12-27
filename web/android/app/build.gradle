@@ -7,14 +7,21 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// The release key is kept outside the repository. Without it (e.g. on GitHub) the APK gets a test
+// signature, and such an APK can't be installed over one that has the real signature.
+def releaseKey = new Properties()
+def releaseKeyFile = System.getenv('DAIRY_KEY_PROPERTIES')
+if (releaseKeyFile) file(releaseKeyFile).withInputStream { releaseKey.load(it) }
+
 android {
     namespace = "in.dairycentre.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "in.dairycentre.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 2
+        versionName "1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,9 +29,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseKeyFile) {
+                storeFile new File(file(releaseKeyFile).parentFile, releaseKey['storeFile'])
+                storePassword releaseKey['password']
+                keyAlias releaseKey['keyAlias']
+                keyPassword releaseKey['password']
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig releaseKeyFile ? signingConfigs.release : signingConfigs.debug
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

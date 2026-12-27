@@ -43,8 +43,10 @@ To use it from outside the centre (phone on mobile data), open port 8080 on your
 
 ## Android app
 - **Quickest**: open the website in Chrome on the phone → menu → **Install app / Add to Home screen**.
-- **APK**: GitHub builds it automatically (Actions → latest run → Artifacts → `dairy-centre-apk`). Install it on the phone, then enter your server address on the login screen (e.g. `http://192.168.1.10:8080`).
-- To build it yourself: install Android Studio, then `cd web && npm ci && npx vite build && npx cap sync android && npx cap open android`.
+- **APK**: GitHub builds it automatically (Actions → latest run → Artifacts → `dairy-centre-apk`). Install it on the phone, then log in. The server address is already filled in and can be changed on the login screen.
+- Works on Android 6 and up. If the phone's Android System WebView is older than version 60, the app asks for that update first.
+- Set `DAIRY_KEY_PROPERTIES` to the path of `key.properties` to sign with the real key (kept outside this repository). GitHub builds have a test signature, so they can't update an app that was installed with the real one.
+- To build it yourself: install Android Studio, then `cd web && npm ci && npm run build:android && npx cap sync android && npx cap open android`.
 - Printing slips works from the website on a PC; on the phone use the WhatsApp button.
 
 ## For developers

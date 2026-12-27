@@ -1,0 +1,38 @@
+/* Android app only: lighter drawing for low-cost phones, and fixes for old WebViews. */
+
+/* Blur, big shadows and animations are slow on weak graphics chips. */
+*, *::before, *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; }
+.card, .tile, .report-tabs button, .shift-toggle, .can-pick, .login-card, .hero-logo, .bottom-nav { box-shadow: none; }
+.card, .tile, .login-card { border: 1px solid var(--line); }
+.tile[class*='c-'] { border-left-width: 4px; }
+
+/* Old WebViews let wide tables stretch the whole page past the screen. */
+.app { grid-template-columns: 210px minmax(0, 1fr); }
+.content { min-width: 0; overflow-x: hidden; }
+.grid2 > *, .entry2 > * { min-width: 0; }
+@media (max-width: 760px) { .app { grid-template-columns: minmax(0, 1fr); } }
+
+/* Before Chrome 79: no min(), max() or clamp(). */
+@supports not (width: min(1px, 2px)) {
+  .modal { width: 100%; max-width: 760px; }
+  .login-card { width: calc(100% - 32px); max-width: 400px; }
+  .sync-pop { width: 90vw; max-width: 320px; }
+  .content { padding-bottom: 76px; }
+  .pv-code, .pv-who p, .pv-can, .pv-farmer dt, .pv-total { font-size: 16px; }
+  .pv-who h1 { font-size: 26px; }
+  .pv-qty, .pv-farmer dd { font-size: 20px; }
+  .pv-qty b { font-size: 60px; }
+}
+
+/* Before Chrome 88: no aspect-ratio, and no gap between flex items before 84. */
+@supports not (aspect-ratio: 1 / 1) {
+  .topbar > * + *, .card-head > div > * + *, .check > * + *, .shift-toggle button > * + *, .can-pick > * + *,
+  .farmer-card > * + *, .can > * + *, .can-mini > * + *, .report-tabs button > * + *, .ifield > * + *,
+  .login-hero li > * + *, .search > * + *, .sync-badge > * + *, .farmer-name > * + *, .can-alert > * + *,
+  .sidebar a > * + * { margin-left: 8px; }
+  .bar + .bar { margin-left: 2px; }
+  .preview-page aside button > * + *, .preview-page header > * + * { margin-left: 10px; }
+  .field > * + *, .tile > * + * { margin-top: 4px; }
+  .login-card > * + *, .login-hero li + li, .farmer-box > * + *, .entry-top > * + * { margin-top: 12px; }
+  .chips > *, .row > *, .photo-btns > *, .period-head > *, .report-toolbar > * { margin: 0 8px 8px 0; }
+}
