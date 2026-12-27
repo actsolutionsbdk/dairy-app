@@ -3,9 +3,10 @@ import { post, del } from '../api.js';
 import { useT } from '../i18n.jsx';
 import { Card, Field, Input, Select, Msg, Modal, Table, FarmerSelect, useAction, useLoad, sum } from '../ui.jsx';
 import { rs, num, fmtDate, today, addDays, cyclePeriod } from '../util.js';
-import { printHtml, billHtml, whatsappLink } from '../print.js';
+import { printHtml, billHtml, billText, whatsappLink } from '../print.js';
 
 const MODES = [['cash', 'Cash'], ['bank', 'Bank'], ['upi', 'UPI'], ['cheque', 'Cheque']];
+const MODE_NAME = Object.fromEntries(MODES);
 
 function MoneyForm({ kind, farmers, bill, onDone }) {
   const { t } = useT();
@@ -21,8 +22,8 @@ function MoneyForm({ kind, farmers, bill, onDone }) {
       <Field label={t('Amount')}><Input value={f.amount} onChange={(v) => setF({ ...f, amount: v })} inputMode="decimal" required /></Field>
       {kind === 'payment' ? (
         <>
-          <Field label={t('Mode')}><Select value={f.mode} onChange={(v) => setF({ ...f, mode: v })} options={MODES} /></Field>
-          <Field label={t('Reference')}><Input value={f.reference} onChange={(v) => setF({ ...f, reference: v })} placeholder="UTR / cheque no." /></Field>
+          <Field label={t('Mode')}><Select value={f.mode} onChange={(v) => setF({ ...f, mode: v })} options={MODES.map(([k, l]) => [k, t(l)])} /></Field>
+          <Field label={t('Reference')}><Input value={f.reference} onChange={(v) => setF({ ...f, reference: v })} placeholder={t('UTR / cheque no.')} /></Field>
         </>
       ) : (
         <Field label={t('Note')}><Input value={f.note} onChange={(v) => setF({ ...f, note: v })} /></Field>
@@ -54,11 +55,11 @@ export default function Payments() {
   const close = () => { setModal(null); refresh(); };
   const makeBills = () => run(async () => { const r = await post('/bills/generate', period); refresh(); return r; }, t('Saved'));
   const payAll = () => {
-    const mode = prompt('Mode: cash / bank / upi', 'bank');
+    const mode = prompt(t('Type how it is paid: cash / bank / upi'), 'bank');
     if (!mode) return;
     run(async () => { const r = await post('/bills/pay-all', { ...period, date: today(), mode }); refresh(); return r; }, t('Saved'));
   };
-  const printAll = () => printHtml('Bills', (bills || []).filter((b) => b.milk_qty > 0 || b.closing_balance !== 0).map((b) => billHtml(settings, b)).join(''));
+  const printAll = () => printHtml(t('Bills'), (bills || []).filter((b) => b.milk_qty > 0 || b.closing_balance !== 0).map((b) => billHtml(settings, b)).join(''));
   const exportBank = () => {
     const rows = (bills || []).filter((b) => b.closing_balance > 0);
     const csv = ['Code,Name,Account,IFSC,UPI,Amount', ...rows.map((b) => [b.farmer_code, `"${b.farmer_name}"`, b.bank_account || '', b.ifsc || '', b.upi || '', b.closing_balance].join(','))].join('\n');
@@ -83,7 +84,7 @@ export default function Payments() {
         {bills?.length > 0 && (
           <div className="row">
             <button onClick={printAll}>🖨 {t('Print')} ({bills.length})</button>
-            <button onClick={exportBank}>⬇ Bank / UPI list</button>
+            <button onClick={exportBank}>⬇ {t('Bank / UPI list')}</button>
             <button onClick={payAll} disabled={busy}>💰 {t('Pay all')}</button>
           </div>
         )}
@@ -99,14 +100,14 @@ export default function Payments() {
           { key: 'paid_against', label: t('Paid'), num: true, render: (r) => (r.paid_against ? '✓ ' + rs(r.paid_against) : '') },
           { key: 'x', label: '', render: (r) => (
             <span className="actions">
-              <button className="link" onClick={() => printHtml('Bill', billHtml(settings, r), { narrow: true })}>🖨</button>
-              {r.phone && <a className="link" target="_blank" rel="noreferrer" href={whatsappLink(r.phone, `${settings?.centre_name}\nBill ${fmtDate(r.period_from)} - ${fmtDate(r.period_to)}\n${r.farmer_code} ${r.farmer_name}\nMilk ${r.milk_qty} L: ${rs(r.milk_amount)}\nFeed: -${rs(r.feed_amount)}\nAdvance: -${rs(r.advance_amount)}\nNet: ${rs(r.closing_balance)}`)}>💬</a>}
+              <button className="link" onClick={() => printHtml(t('Bill'), billHtml(settings, r), { narrow: true })}>🖨</button>
+              {r.phone && <a className="link" target="_blank" rel="noreferrer" href={whatsappLink(r.phone, billText(settings, r))}>💬</a>}
               {r.closing_balance > r.paid_against && <button className="link" onClick={() => setModal({ kind: 'payment', bill: r })}>{t('Payment')}</button>}
             </span>
           ) },
         ]} foot={{ farmer_name: t('Total'), milk_qty: num(sum(bills, 'milk_qty')), milk_amount: rs(sum(bills, 'milk_amount')), feed_amount: rs(sum(bills, 'feed_amount')), advance_amount: rs(sum(bills, 'advance_amount')), closing_balance: rs(sum(bills, 'closing_balance')) }} />
         {periods?.length > 0 && (
-          <p className="muted">Earlier bills: {periods.map((p) => (
+          <p className="muted">{t('Earlier bills')}: {periods.map((p) => (
             <button key={p.period_from + p.period_to} className="link" onClick={() => setPeriod({ from: p.period_from, to: p.period_to })}>
               {fmtDate(p.period_from)}–{fmtDate(p.period_to)}
             </button>
@@ -118,7 +119,7 @@ export default function Payments() {
           <Table rows={payments} cols={[
             { key: 'date', label: t('Date'), render: (r) => fmtDate(r.date) },
             { key: 'farmer_name', label: t('Name'), render: (r) => `${r.farmer_code} · ${r.farmer_name}` },
-            { key: 'mode', label: t('Mode') },
+            { key: 'mode', label: t('Mode'), render: (r) => t(MODE_NAME[r.mode] || r.mode) },
             { key: 'amount', label: t('Amount'), num: true, render: (r) => rs(r.amount) },
             { key: 'x', label: '', render: (r) => <button className="link danger" onClick={() => confirm(t('Delete') + '?') && del(`/payments/${r.id}`).then(refresh)}>✕</button> },
           ]} />

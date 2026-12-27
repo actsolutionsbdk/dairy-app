@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get, getSession } from '../api.js';
 import { useT, LANGS } from '../i18n.jsx';
-import { MilkCan } from '../ui.jsx';
+import { MilkCan, canLabel } from '../ui.jsx';
 import { FarmerPhoto } from '../photo.jsx';
 import SyncBadge from '../SyncBadge.jsx';
 import { FullscreenButton } from '../fullscreen.jsx';
@@ -74,7 +74,7 @@ export default function Preview({ onExpired }) {
           {LANGS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </header>
-      {error && <div className="msg err">{error}</div>}
+      {error && <div className="msg err">{t(error)}</div>}
       {data && !entry && <div className="pv-wait"><MilkCan size={170} /><p>{t('Waiting for the first milk entry of today')}</p></div>}
       {entry && (
         <main>
@@ -107,7 +107,7 @@ function Entry({ entry, rows, farmer, can }) {
   const [poured, setPoured] = useState(false);
   useEffect(() => { const h = setTimeout(() => setPoured(true), 500); return () => clearTimeout(h); }, []);
   const size = useCanSize();
-  const canName = can && (/^(can|कैन)/i.test(can.name) ? can.name : `${t('Can')} ${can.name}`);
+  const canName = can && canLabel(can.name, t);
 
   return (
     <>

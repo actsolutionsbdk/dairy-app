@@ -21,6 +21,12 @@ export const fmtDate = (s) => {
   return `${d}-${m}-${y}`;
 };
 
+// Short day and month names, translated with t (browsers often have no Odia names of their own).
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const weekday = (s, t) => t(DAYS[new Date(s + 'T00:00:00Z').getUTCDay()]);
+export const shortDate = (s, t) => `${+s.slice(8, 10)} ${t(MONTHS[+s.slice(5, 7) - 1])}`;
+
 // Current payment cycle (e.g. 1-10, 11-20, 21-end for 10 days; 1-15, 16-end for 15 days).
 export function cyclePeriod(date, days) {
   const [y, m, d] = date.split('-').map(Number);

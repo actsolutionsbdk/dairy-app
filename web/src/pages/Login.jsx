@@ -57,7 +57,7 @@ export default function Login({ onLogin }) {
         </label>
         <label className="ifield"><span className="ico">🔒</span>
           <input type={showPw ? 'text' : 'password'} value={f.password} onChange={set('password')} placeholder={t('Password')} autoComplete="current-password" required />
-          <button type="button" className="eye" onClick={() => setShowPw(!showPw)} aria-label={showPw ? 'Hide password' : 'Show password'}>{showPw ? '🙈' : '👁️'}</button>
+          <button type="button" className="eye" onClick={() => setShowPw(!showPw)} aria-label={t(showPw ? 'Hide password' : 'Show password')}>{showPw ? '🙈' : '👁️'}</button>
         </label>
         <Msg msg={msg} />
         <button className="primary login-btn" disabled={busy}>{busy ? '…' : t('Log in') + ' →'}</button>

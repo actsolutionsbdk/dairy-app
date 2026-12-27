@@ -12,7 +12,7 @@ Web app + Android app for a dairy farm with a milk collection centre.
 - **Sales & expenses**: milk sent to the dairy plant / local buyers, money received, expenses.
 - **Reports**: daily sheet, farmer-wise totals (Excel/CSV download, print), profit & loss.
 - **Logins**: Owner sees everything. Staff can enter milk, farmers, feed given and cattle records, and can only edit today's milk entries.
-- **Languages**: English and Hindi (switch at the top).
+- **Languages**: English, Hindi and Odia (switch at the top).
 
 ## Put it on your server
 

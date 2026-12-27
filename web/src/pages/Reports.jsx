@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { downloadUrl } from '../api.js';
 import { useT } from '../i18n.jsx';
 import { Card, Field, Input, Table, useLoad, sum } from '../ui.jsx';
-import { rs, num, today, addDays, fmtDate } from '../util.js';
+import { rs, num, today, addDays, fmtDate, weekday, shortDate } from '../util.js';
 import { printHtml, esc } from '../print.js';
 import { downloadPdf } from '../pdf.js';
 
@@ -12,8 +12,6 @@ const tableHtml = (cols, rows) => `<table><tr>${cols.map((c) => `<th class="${c.
 
 const pad = (n) => String(n).padStart(2, '0');
 const lastDayOf = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
-const shortDate = (s) => { const d = new Date(s + 'T00:00:00Z'); return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
-const weekday = (s) => new Date(s + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'UTC' });
 
 // The 10-day period (1-10, 11-20, 21-end) that contains a date.
 function tenDay(date) {
@@ -60,11 +58,12 @@ export default function Reports({ isOwner }) {
 
 // ---------- small shared pieces ----------
 function Stepper({ label, onPrev, onNext, nextDisabled }) {
+  const { t } = useT();
   return (
     <div className="stepper">
-      <button onClick={onPrev} aria-label="Previous">◀</button>
+      <button onClick={onPrev} aria-label={t('Previous')}>◀</button>
       <b>{label}</b>
-      <button onClick={onNext} disabled={nextDisabled} aria-label="Next">▶</button>
+      <button onClick={onNext} disabled={nextDisabled} aria-label={t('Next')}>▶</button>
     </div>
   );
 }
@@ -169,7 +168,7 @@ function PeriodReport({ settings }) {
     { key: 'code', label: t('Code') },
     { key: 'name', label: t('Name'), render: (r) => <span className="who">{r.name}{r.village && <small>{r.village}</small>}</span> },
     ...dates.map((d) => ({
-      key: d, head: `${d.slice(8)} ${weekday(d)}`, label: <span className="dayhead">{d.slice(8)}<small>{weekday(d)}</small></span>, num: true,
+      key: d, head: `${d.slice(8)} ${weekday(d, t)}`, label: <span className="dayhead">{d.slice(8)}<small>{weekday(d, t)}</small></span>, num: true,
       render: (r) => cell(r, d) || <span className="nil">–</span>, text: (r) => cell(r, d),
     })),
     { key: 'qty', label: t('Litres'), num: true, render: (r) => <b>{num(r.qty)}</b>, text: (r) => num(r.qty) },
@@ -183,10 +182,10 @@ function PeriodReport({ settings }) {
     name: `${t('Total')} (${rows?.length || 0})`, qty: num(sum(rows, 'qty')), milk_amount: rs(sum(rows, 'milk_amount')), net: rs(sum(rows, 'net')),
     ...Object.fromEntries(dates.map((d) => [d, num(dayTotal(d), show === 'amount' ? 0 : 2)])),
   };
-  const periodLabel = `${shortDate(from)} – ${shortDate(to)} ${from.slice(0, 4)}`;
+  const periodLabel = `${shortDate(from, t)} – ${shortDate(to, t)} ${from.slice(0, 4)}`;
   const title = `${t('10-day farmer report')} ${fmtDate(from)} – ${fmtDate(to)}`;
   const print = () => printHtml(title, `<style>@page{size:A4 landscape;margin:8mm} td,th{font-size:11px;padding:2px 3px}</style>
-    <h1>${esc(settings?.centre_name)}</h1><h2>${esc(title)} (${show === 'amount' ? '₹ per day' : 'litres per day'})</h2>
+    <h1>${esc(settings?.centre_name)}</h1><h2>${esc(title)} (${t(show === 'amount' ? '₹ per day' : 'litres per day')})</h2>
     ${tableHtml(cols, rows || [])}
     <table><tr class="total"><td>${t('Total')}: ${num(sum(rows, 'qty'))} L</td><td class="num">${t('Milk')} ${rs(sum(rows, 'milk_amount'))}</td>
     <td class="num">${t('Net amount')} ${rs(sum(rows, 'net'))}</td></tr></table>`);
@@ -199,7 +198,7 @@ function PeriodReport({ settings }) {
         <span className="grow" />
         <Chips value={show} onChange={setShow} options={[['amount', '₹ ' + t('Amount')], ['qty', '🥛 ' + t('Litres')]]} />
       </div>
-      {error && <p className="danger">{error}</p>}
+      {error && <p className="danger">{t(error)}</p>}
       {all && (
         <>
           <Tiles items={[
@@ -297,7 +296,7 @@ function DailyReport({ settings, startDate }) {
   return (
     <Card>
       <div className="period-head">
-        <Stepper label={`${weekday(date)}, ${shortDate(date)} ${date.slice(0, 4)}`} onPrev={() => setDate(addDays(date, -1))}
+        <Stepper label={`${weekday(date, t)}, ${shortDate(date, t)} ${date.slice(0, 4)}`} onPrev={() => setDate(addDays(date, -1))}
           onNext={() => setDate(addDays(date, 1))} nextDisabled={date >= now} />
         <Input type="date" value={date} onChange={(v) => v && setDate(v)} max={now} />
         {date !== now && <button className="link" onClick={() => setDate(now)}>{t('Today')}</button>}

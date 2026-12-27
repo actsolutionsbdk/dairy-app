@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { get, post, put, del } from '../api.js';
 import { useT } from '../i18n.jsx';
-import { Card, Field, Input, Select, Msg, Table, useAction, useLoad, sum, MilkCan } from '../ui.jsx';
-import { today, currentShift, rs, num, addDays } from '../util.js';
+import { Card, Field, Input, Select, Msg, Table, useAction, useLoad, sum, MilkCan, canLabel } from '../ui.jsx';
+import { today, currentShift, rs, num, addDays, weekday, shortDate } from '../util.js';
 import { printSlip, slipText, whatsappLink } from '../print.js';
 import { FarmerPhoto } from '../photo.jsx';
 
@@ -29,7 +29,6 @@ export default function Collection({ isOwner }) {
   const isFull = (c) => c.filled >= c.capacity - 0.001;
   const nextCan = (after) => activeCans.find((c) => c.active && !isFull(c) && c.id !== after?.id) || null;
   const can = activeCans.find((c) => String(c.id) === String(canId));
-  const canLabel = (n) => (/^(can|कैन)/i.test(String(n)) ? n : `${t('Can')} ${n}`);
   const [canAlert, setCanAlert] = useState(null); // { full, next, extra }
   // When the shift starts or the chosen can is full, pick the first can that still has space.
   const shiftSeen = useRef('');
@@ -116,7 +115,7 @@ export default function Collection({ isOwner }) {
       const full = { ...saved, farmer_code: farmer.code, farmer_name: farmer.name, phone: farmer.phone };
       setLast(full);
       const nowFilled = can ? can.filled + +saved.qty : 0;
-      const canNote = can && !editing && nowFilled >= can.capacity - 0.001 ? ` · ⚠ ${canLabel(can.name)} ${t('is full')}` : '';
+      const canNote = can && !editing && nowFilled >= can.capacity - 0.001 ? ` · ⚠ ${canLabel(can.name, t)} ${t('is full')}` : '';
       if (canNote) {
         // This can is now full: tell the staff to change the can, and move entries to the next can.
         const next = nextCan(can);
@@ -151,7 +150,7 @@ export default function Collection({ isOwner }) {
   const totalQty = sum(rows, 'qty');
   const avgFat = totalQty ? Math.round((rows || []).reduce((a, r) => a + r.qty * r.fat, 0) / totalQty * 100) / 100 : 0;
   const isToday = date === today();
-  const dayLabel = new Date(date + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const dayLabel = `${weekday(date, t)}, ${shortDate(date, t)} ${date.slice(0, 4)}`;
   const amountNow = preview != null && form.qty ? preview * form.qty : null;
   const pickMissing = (f) => { choose(f); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
@@ -159,11 +158,11 @@ export default function Collection({ isOwner }) {
     <>
       <div className="entry-top">
         <div className="stepper">
-          <button onClick={() => setDate(addDays(date, -1))} aria-label="Previous day">◀</button>
+          <button onClick={() => setDate(addDays(date, -1))} aria-label={t('Previous day')}>◀</button>
           <label className="date-pick"><b>{dayLabel}</b>
             <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} max={isOwner ? undefined : today()} />
           </label>
-          <button onClick={() => setDate(addDays(date, 1))} disabled={!isOwner && isToday} aria-label="Next day">▶</button>
+          <button onClick={() => setDate(addDays(date, 1))} disabled={!isOwner && isToday} aria-label={t('Next day')}>▶</button>
         </div>
         {!isToday && <button className="link" onClick={() => setDate(today())}>{t('Today')}</button>}
         <div className="shift-toggle">
@@ -190,9 +189,9 @@ export default function Collection({ isOwner }) {
         <div className="can-alert" role="alert">
           <span className="big">🪣</span>
           <div>
-            <b>{canLabel(canAlert.full)} {t('is full')}!</b>
+            <b>{canLabel(canAlert.full, t)} {t('is full')}!</b>
             <div>{canAlert.next
-              ? <>{t('Change the can. Put')} <b>{canLabel(canAlert.next)}</b> {t('now. New entries go into it.')}</>
+              ? <>{t('Change the can. Put')} <b>{canLabel(canAlert.next, t)}</b> {t('now. New entries go into it.')}</>
               : t('No empty can left. Add a can or empty one.')}</div>
             {canAlert.extra > 0 && <div className="muted">{canAlert.extra} L {t('more than the can size: pour the extra into the next can.')}</div>}
           </div>

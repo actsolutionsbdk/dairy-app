@@ -1,5 +1,6 @@
 // UI text: English is the key; Hindi translations below. Add more languages the same way.
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
+import or from './i18n-or.js';
 
 const hi = {
   Dashboard: 'डैशबोर्ड', 'Dairy Centre': 'डेयरी केंद्र', 'Milk entry': 'दूध एंट्री', Farmers: 'किसान', 'Rate chart': 'रेट चार्ट', 'Cattle feed': 'पशु आहार',
@@ -46,17 +47,34 @@ const hi = {
   'Take photo': 'फ़ोटो खींचें', '10-day farmer report': '10 दिन की किसान रिपोर्ट', Month: 'महीना', Days: 'दिन', 'Show per day': 'रोज़ का दिखाएं', 'Net amount': 'शुद्ध रकम',
   'Net amount = milk − feed − advance in these days. Previous balance is not included; see Payments for the bill.': 'शुद्ध रकम = इन दिनों का दूध − आहार − एडवांस। पिछला बाकी शामिल नहीं है; बिल के लिए भुगतान देखें।', 'Bank details': 'बैंक विवरण', 'Account holder name': 'खाताधारक का नाम',
   Branch: 'शाखा', 'No bank details yet.': 'अभी बैंक विवरण नहीं है।', 'IFSC should be 11 characters, 5th is zero': 'IFSC 11 अक्षर का होता है, 5वां शून्य होता है', 'Choose photo': 'फ़ोटो चुनें', 'Remove photo': 'फ़ोटो हटाएं',
+  Menu: 'मेनू', OK: 'ठीक है', Previous: 'पिछला', Next: 'अगला', 'Previous day': 'पिछला दिन', 'Next day': 'अगला दिन', weekly: 'साप्ताहिक', monthly: 'मासिक',
+  Sun: 'रवि', Mon: 'सोम', Tue: 'मंगल', Wed: 'बुध', Thu: 'गुरु', Fri: 'शुक्र', Sat: 'शनि', Jan: 'जनवरी', Feb: 'फ़रवरी', Mar: 'मार्च', Apr: 'अप्रैल', May: 'मई', Jun: 'जून', Jul: 'जुलाई', Aug: 'अगस्त', Sep: 'सितंबर', Oct: 'अक्टूबर', Nov: 'नवंबर', Dec: 'दिसंबर',
+  Bank: 'बैंक', Cash: 'नकद', Cheque: 'चेक', 'Milk bill': 'दूध बिल', Signature: 'हस्ताक्षर', 'Earlier bills': 'पुराने बिल', 'Bank / UPI list': 'बैंक / UPI सूची', 'Allow pop-ups to print': 'प्रिंट के लिए पॉप-अप की अनुमति दें',
+  Sex: 'लिंग', Female: 'मादा', Male: 'नर', 'Date of birth': 'जन्म तारीख', Born: 'जन्म', Mother: 'मां', 'Mother / calves': 'मां / बछड़े', 'Purchase date': 'खरीद तारीख', 'Purchase price': 'खरीद मूल्य', History: 'इतिहास', last: 'पिछली बार',
+  milking: 'दूध दे रही', dry: 'सूखी', pregnant: 'गाभिन', heifer: 'बछिया', calf: 'बछड़ा', bull: 'सांड', sold: 'बिक गया', dead: 'मृत',
+  Mixed: 'मिला हुआ', inactive: 'बंद', 'show inactive': 'बंद भी दिखाएं', 'Default SNF': 'डिफ़ॉल्ट एसएनएफ', 'Old password': 'पुराना पासवर्ड', 'New password for {name}': '{name} का नया पासवर्ड',
+  '₹ per day': '₹ रोज़', 'litres per day': 'लीटर रोज़', 'Rate check': 'रेट जांच', 'No chart': 'चार्ट नहीं',
 };
 
-const DICTS = { en: {}, hi };
-export const LANGS = [ ['en', 'English'], ['hi', 'हिन्दी'] ];
+const DICTS = { en: {}, hi, or };
+export const LANGS = [ ['en', 'English'], ['hi', 'हिन्दी'], ['or', 'ଓଡ଼ିଆ'] ];
+
+// Text like "{n} farmers found" takes its values from vars.
+const lookup = (lang, s, vars) => {
+  const text = DICTS[lang]?.[s] || s;
+  return vars ? text.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m) : text;
+};
+const savedLang = () => localStorage.getItem('dairy.lang') || 'en';
+// For code outside React components, such as printing.
+export const translate = (s, vars) => lookup(savedLang(), s, vars);
 
 const Ctx = createContext({ t: (s) => s, lang: 'en', setLang: () => {} });
 
 export function I18nProvider({ children }) {
-  const [lang, setLangState] = useState(localStorage.getItem('dairy.lang') || 'en');
+  const [lang, setLangState] = useState(savedLang);
   const setLang = (l) => { localStorage.setItem('dairy.lang', l); setLangState(l); };
-  const t = (s) => DICTS[lang]?.[s] || s;
+  const t = (s, vars) => lookup(lang, s, vars);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   return <Ctx.Provider value={{ t, lang, setLang }}>{children}</Ctx.Provider>;
 }
 

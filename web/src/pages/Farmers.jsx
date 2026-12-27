@@ -60,17 +60,17 @@ function ImportFarmers({ onDone }) {
   });
   return (
     <>
-      <p className="muted">Copy the farmer list from Excel or your old software (select all rows → Ctrl+C) and paste it below.
-        From your old software's export, only rows of type “Farmer” are added; employees and centres are skipped.
-        With Excel, the first row must have column names such as Code, Name, Village, Mobile, Bank, Account No, IFSC, Aadhaar.</p>
-      <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste here (Ctrl+V)" />
+      <p className="muted">{t('Copy the farmer list from Excel or your old software (select all rows → Ctrl+C) and paste it below.')}{' '}
+        {t("From your old software's export, only rows of type “Farmer” are added; employees and centres are skipped.")}{' '}
+        {t('With Excel, the first row must have column names such as Code, Name, Village, Mobile, Bank, Account No, IFSC, Aadhaar.')}</p>
+      <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Paste here (Ctrl+V)')} />
       {parsed && (
         <>
-          {parsed.error && <div className="msg err">{parsed.error}</div>}
-          <p><b>{parsed.farmers.length}</b> farmers found{parsed.skippedOther ? `, ${parsed.skippedOther} other rows skipped (employees / centre)` : ''}.</p>
+          {parsed.error && <div className="msg err">{t(parsed.error)}</div>}
+          <p>{t('{n} farmers found', { n: parsed.farmers.length })}{parsed.skippedOther ? ', ' + t('{n} other rows skipped (employees / centre)', { n: parsed.skippedOther }) : ''}</p>
           {parsed.warnings.length > 0 && (
             <details open={parsed.warnings.length < 8}>
-              <summary>{parsed.warnings.length} things to check</summary>
+              <summary>{t('{n} things to check', { n: parsed.warnings.length })}</summary>
               <ul className="muted">{parsed.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
             </details>
           )}
@@ -80,7 +80,7 @@ function ImportFarmers({ onDone }) {
             { key: 'ifsc', label: t('IFSC') }, { key: 'category', label: t('Category') },
           ]} />
           <label className="check"><input type="checkbox" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} />
-            If a farmer code already exists, update its details (otherwise it is left as it is)</label>
+            {t('If a farmer code already exists, update its details (otherwise it is left as it is)')}</label>
           <Msg msg={msg} />
           <button className="primary" onClick={doImport} disabled={busy || !parsed.farmers.length}>{t('Import')} {parsed.farmers.length} {t('Farmers')}</button>
         </>
@@ -106,12 +106,12 @@ export default function Farmers({ isOwner }) {
       <Msg msg={notice} />
       <div className="row">
         <Input value={search} onChange={setSearch} placeholder={t('Search')} />
-        <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> show inactive</label>
+        <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> {t('show inactive')}</label>
       </div>
       <Table rows={rows} onRow={(r) => nav(`/farmers/${r.id}`)} cols={[
         { key: 'photo', label: '', render: (r) => <FarmerPhoto farmer={r} size={34} /> },
         { key: 'code', label: t('Code') },
-        { key: 'name', label: t('Name'), render: (r) => <>{r.name}{!r.active && <span className="badge">inactive</span>}</> },
+        { key: 'name', label: t('Name'), render: (r) => <>{r.name}{!r.active && <span className="badge">{t('inactive')}</span>}</> },
         { key: 'village', label: t('Village') },
         { key: 'phone', label: t('Phone') },
         { key: 'category', label: t('Category') },
@@ -120,7 +120,7 @@ export default function Farmers({ isOwner }) {
       ]} />
       {importing && (
         <Modal title={`${t('Import')} ${t('Farmers')}`} onClose={() => setImporting(false)}>
-          <ImportFarmers onDone={(r) => { setImporting(false); setNotice({ ok: true, text: `✓ Added ${r.added}, updated ${r.updated}, skipped ${r.skipped}` }); reload(); }} />
+          <ImportFarmers onDone={(r) => { setImporting(false); setNotice({ ok: true, text: '✓ ' + t('Added {a}, updated {u}, skipped {s}', { a: r.added, u: r.updated, s: r.skipped }) }); reload(); }} />
         </Modal>
       )}
       {adding && (

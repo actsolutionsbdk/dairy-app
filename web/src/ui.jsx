@@ -39,8 +39,9 @@ export function Select({ value, onChange, options, ...p }) {
 }
 
 export function Msg({ msg }) {
+  const { t } = useT();
   if (!msg) return null;
-  return <div className={'msg ' + (msg.ok ? 'ok' : 'err')}>{msg.text}</div>;
+  return <div className={'msg ' + (msg.ok ? 'ok' : 'err')}>{t(msg.text)}</div>;
 }
 
 // Runs an async action and shows success / error text.
@@ -120,12 +121,16 @@ export function FarmerSelect({ value, onChange, farmers, ...p }) {
 
 export const sum = (rows, k) => Math.round((rows || []).reduce((a, r) => a + (+r[k] || 0), 0) * 100) / 100;
 
+// "Can 1" already says what it is, but a can named "1" needs the word in front.
+const CAN_WORD = /^(can|कैन|କ୍ୟାନ)\s*/i;
+export const canLabel = (name, t) => (CAN_WORD.test(String(name)) ? name : `${t('Can')} ${name}`);
+
 // A milk can picture that fills with milk as litres are added (pct 0–100).
 export function MilkCan({ pct = 0, size = 60, full = false, label, name, farm }) {
   const p = Math.max(0, Math.min(100, pct || 0));
   // Painted name plate: farm name and can number, like the marking on a real can.
   const farmName = farm ?? (getSession()?.farm?.name || '');
-  const num = String(name ?? '').replace(/^(can|कैन)\s*/i, '');
+  const num = String(name ?? '').replace(CAN_WORD, '');
   return (
     <div className={'milkcan' + (full ? ' full' : '')} style={{ width: size, height: Math.round(size * 416 / 240) }} title={label}>
       <img src={canImg} alt="" draggable="false" />

@@ -23,7 +23,7 @@ export default function SyncBadge() {
           {s.failed.length > 0 && (
             <div className="sync-failed">
               <b>⚠ {t('Could not be saved on the server')}:</b>
-              <ul>{s.failed.map((f) => <li key={f.id}>{f.who} {f.body?.date} {f.body?.shift === 'M' ? t('Morning') : t('Evening')} {f.body?.qty} L — {f.error}</li>)}</ul>
+              <ul>{s.failed.map((f) => <li key={f.id}>{f.who} {f.body?.date} {f.body?.shift === 'M' ? t('Morning') : t('Evening')} {f.body?.qty} L — {t(f.error)}</li>)}</ul>
               <button onClick={dismissFailed}>{t('OK')}</button>
             </div>
           )}
