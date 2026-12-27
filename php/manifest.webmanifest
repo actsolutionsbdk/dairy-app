@@ -2,7 +2,7 @@
   "name": "Dairy Centre",
   "short_name": "Dairy",
   "start_url": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#f4f6f3",
   "theme_color": "#1f6f4a",
   "icons": [

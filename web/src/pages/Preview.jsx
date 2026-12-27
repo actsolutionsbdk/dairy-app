@@ -5,6 +5,7 @@ import { useT, LANGS } from '../i18n.jsx';
 import { MilkCan } from '../ui.jsx';
 import { FarmerPhoto } from '../photo.jsx';
 import SyncBadge from '../SyncBadge.jsx';
+import { FullscreenButton } from '../fullscreen.jsx';
 import { today, currentShift, rs, num } from '../util.js';
 
 const POLL_MS = 3000;
@@ -68,6 +69,7 @@ export default function Preview({ onExpired }) {
         <span className="pv-shift">{shift === 'M' ? '🌅 ' + t('Morning') : '🌇 ' + t('Evening')}</span>
         <span className="spacer" />
         <SyncBadge />
+        <FullscreenButton />
         <select className="lang" value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t('Language')}>
           {LANGS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>

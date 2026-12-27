@@ -3,6 +3,7 @@ import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'reac
 import { getSession, setSession, warmCache } from './api.js';
 import { startAutoSync, getQueue, clearCache } from './offline.js';
 import SyncBadge from './SyncBadge.jsx';
+import { FullscreenButton } from './fullscreen.jsx';
 import { useT, LANGS } from './i18n.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -73,6 +74,7 @@ export default function App() {
         <strong className="brand">🥛 {t('Dairy Centre')}{farmName && <small className="farm-name">{farmName}</small>}</strong>
         <span className="spacer" />
         <SyncBadge />
+        <FullscreenButton />
         <select className="lang" value={lang} onChange={(e) => setLang(e.target.value)}>
           {LANGS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>

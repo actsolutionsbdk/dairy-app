@@ -438,3 +438,7 @@ h3.sub { font-size: 14px; margin: 16px 0 6px; color: #355; }
   .pv-farmer dl { grid-template-columns: auto auto; gap: 10px 16px; }
   .pv-who { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
+
+.fullscreen-btn { flex: none; width: 40px; height: 40px; min-height: 40px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: rgba(255,255,255,.14); box-shadow: none; color: #fff; cursor: pointer; }
+.fullscreen-btn:hover { background: rgba(255,255,255,.26); }
+@media (max-width: 760px) { .topbar { gap: 8px; } .topbar .brand { min-width: 0; overflow: hidden; } }
