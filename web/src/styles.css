@@ -453,3 +453,9 @@ h3.sub { font-size: 14px; margin: 16px 0 6px; color: #355; }
 .fullscreen-btn { flex: none; width: 40px; height: 40px; min-height: 40px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: rgba(255,255,255,.14); box-shadow: none; color: #fff; cursor: pointer; }
 .fullscreen-btn:hover { background: rgba(255,255,255,.26); }
 @media (max-width: 760px) { .topbar { gap: 8px; min-width: 0; } .topbar .brand { min-width: 0; overflow: hidden; } }
+
+/* Farmers > Names in Odia: English name and Odia box side by side, one under the other on phones. */
+.odia-names { display: grid; gap: 8px; }
+.odia-names label { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
+@media (max-width: 560px) { .odia-names label { grid-template-columns: 1fr; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); } }
+.odia-save { position: sticky; bottom: 0; background: #fff; padding: 10px 0; }

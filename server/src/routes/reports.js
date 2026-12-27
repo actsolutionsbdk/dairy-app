@@ -6,6 +6,8 @@ import { need } from '../crud.js';
 export const reports = Router();
 const today = () => new Date().toISOString().slice(0, 10);
 
+const nameOr = (req) => (req.query.format === 'csv' ? '' : 'f.name_or,'); // the Excel file keeps its columns
+
 function sendCsv(res, name, rows) {
   const cols = rows.length ? Object.keys(rows[0]) : [];
   const esc = (v) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
@@ -39,7 +41,7 @@ reports.get('/reports/daily', async (req, res) => {
   let extra = '';
   if (req.query.shift) { params.push(req.query.shift); extra = ' AND c.shift=$2'; }
   const { rows } = await q(
-    `SELECT f.code, f.name, c.shift, c.milk_type, c.qty, c.fat, c.snf, c.rate, c.amount
+    `SELECT f.code, f.name, ${nameOr(req)} c.shift, c.milk_type, c.qty, c.fat, c.snf, c.rate, c.amount
      FROM collections c JOIN farmers f ON f.id=c.farmer_id WHERE c.date=$1 ${extra} ORDER BY c.shift DESC, f.code`, params);
   if (req.query.format === 'csv') return sendCsv(res, `milk-${d}`, rows);
   res.json(rows);
@@ -49,7 +51,7 @@ reports.get('/reports/daily', async (req, res) => {
 reports.get('/reports/farmers', async (req, res) => {
   need(req.query, ['from', 'to']);
   const { rows } = await q(
-    `SELECT f.code, f.name, f.village,
+    `SELECT f.code, f.name, ${nameOr(req)} f.village,
        COALESCE(c.days,0) AS days, COALESCE(c.qty,0) AS qty, c.avg_fat, c.avg_snf, COALESCE(c.amount,0) AS milk_amount,
        COALESCE(fi.amount,0) AS feed_amount, COALESCE(a.amount,0) AS advance_amount, COALESCE(p.amount,0) AS paid
      FROM farmers f
@@ -65,7 +67,7 @@ reports.get('/reports/farmers', async (req, res) => {
 });
 
 // 10-day (or any short period) register: every farmer, milk per day, totals, deductions and net amount.
-const PERIOD_SQL = `SELECT f.id AS farmer_id, f.code, f.name, f.village, f.account_holder, f.bank_name, f.bank_account, f.ifsc,
+const PERIOD_SQL = `SELECT f.id AS farmer_id, f.code, f.name, f.name_or, f.village, f.account_holder, f.bank_name, f.bank_account, f.ifsc,
        COALESCE(c.qty,0) AS qty, c.avg_fat, c.avg_snf, COALESCE(c.amount,0) AS milk_amount,
        COALESCE(fi.amount,0) AS feed_amount, COALESCE(a.amount,0) AS advance_amount
      FROM farmers f

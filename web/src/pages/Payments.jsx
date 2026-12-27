@@ -34,7 +34,7 @@ function MoneyForm({ kind, farmers, bill, onDone }) {
 }
 
 export default function Payments() {
-  const { t } = useT();
+  const { t, who } = useT();
   const [settings] = useLoad('/settings');
   const [farmers] = useLoad('/farmers');
   const [period, setPeriod] = useState(null);
@@ -90,7 +90,7 @@ export default function Payments() {
         )}
         <Table rows={bills} empty={`${t('No data')} — ${t('Make bills')}`} cols={[
           { key: 'farmer_code', label: t('Code') },
-          { key: 'farmer_name', label: t('Name') },
+          { key: 'farmer_name', label: t('Name'), render: who },
           { key: 'milk_qty', label: t('Litres'), num: true, render: (r) => num(r.milk_qty) },
           { key: 'opening_balance', label: t('Previous balance'), num: true, render: (r) => rs(r.opening_balance) },
           { key: 'milk_amount', label: t('Milk'), num: true, render: (r) => rs(r.milk_amount) },
@@ -118,7 +118,7 @@ export default function Payments() {
         <Card title={t('Payments')} actions={<button className="primary" onClick={() => setModal({ kind: 'payment' })}>+ {t('Payment')}</button>}>
           <Table rows={payments} cols={[
             { key: 'date', label: t('Date'), render: (r) => fmtDate(r.date) },
-            { key: 'farmer_name', label: t('Name'), render: (r) => `${r.farmer_code} · ${r.farmer_name}` },
+            { key: 'farmer_name', label: t('Name'), render: (r) => `${r.farmer_code} · ${who(r)}` },
             { key: 'mode', label: t('Mode'), render: (r) => t(MODE_NAME[r.mode] || r.mode) },
             { key: 'amount', label: t('Amount'), num: true, render: (r) => rs(r.amount) },
             { key: 'x', label: '', render: (r) => <button className="link danger" onClick={() => confirm(t('Delete') + '?') && del(`/payments/${r.id}`).then(refresh)}>✕</button> },
@@ -127,7 +127,7 @@ export default function Payments() {
         <Card title={t('Advances')} actions={<button className="primary" onClick={() => setModal({ kind: 'advance' })}>+ {t('Advance')}</button>}>
           <Table rows={advances} cols={[
             { key: 'date', label: t('Date'), render: (r) => fmtDate(r.date) },
-            { key: 'farmer_name', label: t('Name'), render: (r) => `${r.farmer_code} · ${r.farmer_name}` },
+            { key: 'farmer_name', label: t('Name'), render: (r) => `${r.farmer_code} · ${who(r)}` },
             { key: 'note', label: t('Note') },
             { key: 'amount', label: t('Amount'), num: true, render: (r) => rs(r.amount) },
             { key: 'x', label: '', render: (r) => <button className="link danger" onClick={() => confirm(t('Delete') + '?') && del(`/advances/${r.id}`).then(refresh)}>✕</button> },

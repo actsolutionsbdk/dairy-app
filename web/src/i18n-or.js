@@ -57,6 +57,9 @@ export default {
   'Added {a}, updated {u}, skipped {s}': '{a} ଯୋଡ଼ାଗଲା, {u} ଅପଡେଟ୍ ହେଲା, {s} ଛାଡ଼ି ଦିଆଗଲା',
   'Could not find "Code" and "Name" columns in the first row.': 'ପ୍ରଥମ ଧାଡ଼ିରେ "Code" ଏବଂ "Name" କଲମ ମିଳିଲା ନାହିଁ।',
 
+  'Name in Odia': 'ଓଡ଼ିଆରେ ନାମ', 'Names in Odia': 'ଓଡ଼ିଆରେ ନାମ', 'not saved yet': 'ସେଭ୍ ହୋଇନାହିଁ',
+  'The Odia spelling is filled in automatically and can be wrong. Check each name, correct it if needed, then press Save. The English name is kept.': 'ଓଡ଼ିଆ ବନାନ ଆପେ ଆପେ ଲେଖାଯାଇଛି ଏବଂ ଭୁଲ୍ ଥାଇପାରେ। ପ୍ରତ୍ୟେକ ନାମ ଯାଞ୍ଚ କରନ୍ତୁ, ଦରକାର ହେଲେ ଠିକ୍ କରନ୍ତୁ, ତା’ପରେ ସେଭ୍ କରନ୍ତୁ। ଇଂରାଜୀ ନାମ ରହିବ।',
+
   // Feed
   Feed: 'ଖାଦ୍ୟ', 'Feed items': 'ଖାଦ୍ୟ ସାମଗ୍ରୀ', 'Feed stock': 'ଖାଦ୍ୟ ଷ୍ଟକ୍', Stock: 'ଷ୍ଟକ୍', 'Give feed to farmer': 'ଚାଷୀଙ୍କୁ ଖାଦ୍ୟ ଦିଅନ୍ତୁ', 'Feed purchase': 'ଖାଦ୍ୟ କିଣା',
   'Feed purchases': 'ଖାଦ୍ୟ କିଣା', 'Feed sales': 'ଖାଦ୍ୟ ବିକ୍ରି', Quantity: 'ପରିମାଣ', Unit: 'ୟୁନିଟ୍', 'Sale price': 'ବିକ୍ରି ଦର', Cost: 'ମୂଲ୍ୟ', Supplier: 'ଯୋଗାଣକାରୀ',

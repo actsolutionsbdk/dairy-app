@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { downloadUrl } from '../api.js';
-import { useT } from '../i18n.jsx';
+import { useT, nameMatches } from '../i18n.jsx';
 import { Card, Field, Input, Table, useLoad, sum } from '../ui.jsx';
 import { rs, num, today, addDays, fmtDate, weekday, shortDate } from '../util.js';
 import { printHtml, esc } from '../print.js';
@@ -90,7 +90,7 @@ function Search({ value, onChange }) {
 const matchFarmer = (q) => (r) => {
   if (!q) return true;
   const s = q.trim().toLowerCase();
-  return String(r.code).startsWith(s) || String(r.name || '').toLowerCase().includes(s);
+  return String(r.code).startsWith(s) || nameMatches(r, s);
 };
 
 function Toolbar({ csv, onPrint, onPdf, children }) {
@@ -150,7 +150,7 @@ function RangePicker({ r }) {
 
 // ---------- 10-day register ----------
 function PeriodReport({ settings }) {
-  const { t } = useT();
+  const { t, who } = useT();
   const now = today();
   const [anchor, setAnchor] = useState(now);
   const [show, setShow] = useState('amount');
@@ -164,9 +164,9 @@ function PeriodReport({ settings }) {
   const isCurrent = from === tenDay(now).from;
   const cell = (r, d) => { const v = r.days[d]; return v ? (show === 'amount' ? num(v.amount, 0) : num(v.qty)) : ''; };
   const dayTotal = (d) => sum((rows || []).map((r) => r.days[d] || {}), show === 'amount' ? 'amount' : 'qty');
-  const mkCols = (t) => [
+  const mkCols = (t, who) => [
     { key: 'code', label: t('Code') },
-    { key: 'name', label: t('Name'), render: (r) => <span className="who">{r.name}{r.village && <small>{r.village}</small>}</span> },
+    { key: 'name', label: t('Name'), render: (r) => <span className="who">{who(r)}{r.village && <small>{r.village}</small>}</span>, text: who },
     ...dates.map((d) => ({
       key: d, head: `${d.slice(8)} ${weekday(d, t)}`, label: <span className="dayhead">{d.slice(8)}<small>{weekday(d, t)}</small></span>, num: true,
       render: (r) => cell(r, d) || <span className="nil">–</span>, text: (r) => cell(r, d),
@@ -176,8 +176,8 @@ function PeriodReport({ settings }) {
     { key: 'milk_amount', label: t('Milk'), num: true, render: (r) => rs(r.milk_amount), text: (r) => rs(r.milk_amount) },
     { key: 'net', label: t('Net amount'), num: true, render: (r) => <span className={'net' + (r.net < 0 ? ' neg' : '')}>{rs(r.net)}</span>, text: (r) => rs(r.net) },
   ];
-  const cols = mkCols(t);
-  const pdfCols = mkCols((x) => x);
+  const cols = mkCols(t, who);
+  const pdfCols = mkCols((x) => x, (x) => x.name); // PDF fonts have no Odia letters
   const foot = {
     name: `${t('Total')} (${rows?.length || 0})`, qty: num(sum(rows, 'qty')), milk_amount: rs(sum(rows, 'milk_amount')), net: rs(sum(rows, 'net')),
     ...Object.fromEntries(dates.map((d) => [d, num(dayTotal(d), show === 'amount' ? 0 : 2)])),
@@ -223,7 +223,7 @@ function PeriodReport({ settings }) {
 
 // ---------- farmer-wise totals ----------
 function FarmerReport({ settings }) {
-  const { t } = useT();
+  const { t, who } = useT();
   const r = useRange();
   const [q, setQ] = useState('');
   const path = `/reports/farmers?from=${r.range.from}&to=${r.range.to}`;
@@ -231,17 +231,17 @@ function FarmerReport({ settings }) {
   const all = Array.isArray(data) ? data : null;
   const rows = all?.filter(matchFarmer(q));
   const money = (k) => ({ key: k, num: true, render: (x) => (x[k] ? rs(x[k]) : <span className="nil">–</span>), text: (x) => (x[k] ? rs(x[k]) : '') });
-  const mkCols = (t) => [
+  const mkCols = (t, who) => [
     { key: 'code', label: t('Code') },
-    { key: 'name', label: t('Name'), render: (x) => <span className="who">{x.name}{x.village && <small>{x.village}</small>}</span> },
+    { key: 'name', label: t('Name'), render: (x) => <span className="who">{who(x)}{x.village && <small>{x.village}</small>}</span>, text: who },
     { key: 'days', label: t('days'), num: true },
     { key: 'qty', label: t('Litres'), num: true, render: (x) => <b>{num(x.qty)}</b>, text: (x) => num(x.qty) },
     { key: 'avg_fat', label: t('Avg fat'), num: true }, { key: 'avg_snf', label: t('Avg SNF'), num: true },
     { ...money('milk_amount'), label: t('Milk') }, { ...money('feed_amount'), label: t('Feed') },
     { ...money('advance_amount'), label: t('Advance') }, { ...money('paid'), label: t('Paid') },
   ];
-  const cols = mkCols(t);
-  const pdfCols = mkCols((x) => x);
+  const cols = mkCols(t, who);
+  const pdfCols = mkCols((x) => x, (x) => x.name); // PDF fonts have no Odia letters
   const title = `${t('Farmer-wise')} ${fmtDate(r.range.from)} – ${fmtDate(r.range.to)}`;
   return (
     <Card>
@@ -272,7 +272,7 @@ function FarmerReport({ settings }) {
 
 // ---------- one day's entries ----------
 function DailyReport({ settings, startDate }) {
-  const { t } = useT();
+  const { t, who } = useT();
   const now = today();
   const [date, setDate] = useState(/^\d{4}-\d{2}-\d{2}$/.test(startDate || '') ? startDate : now);
   const [shift, setShift] = useState('');
@@ -281,16 +281,16 @@ function DailyReport({ settings, startDate }) {
   const [data] = useLoad(path);
   const all = Array.isArray(data) ? data : null;
   const rows = all?.filter(matchFarmer(q));
-  const mkCols = (t) => [
-    { key: 'code', label: t('Code') }, { key: 'name', label: t('Name') },
+  const mkCols = (t, who) => [
+    { key: 'code', label: t('Code') }, { key: 'name', label: t('Name'), render: who, text: who },
     { key: 'shift', label: t('Shift'), render: (x) => (x.shift === 'M' ? '🌅 ' + t('Morning') : '🌇 ' + t('Evening')), text: (x) => (x.shift === 'M' ? t('Morning') : t('Evening')) },
     { key: 'qty', label: t('Litres'), num: true, render: (x) => <b>{num(x.qty)}</b>, text: (x) => num(x.qty) },
     { key: 'fat', label: t('Fat'), num: true }, { key: 'snf', label: t('SNF'), num: true },
     { key: 'rate', label: t('Rate'), num: true },
     { key: 'amount', label: t('Amount'), num: true, render: (x) => rs(x.amount), text: (x) => rs(x.amount) },
   ];
-  const cols = mkCols(t);
-  const pdfCols = mkCols((x) => x);
+  const cols = mkCols(t, who);
+  const pdfCols = mkCols((x) => x, (x) => x.name); // PDF fonts have no Odia letters
   const byShift = (s) => (all || []).filter((x) => x.shift === s);
   const title = `${t('Daily sheet')} ${fmtDate(date)}`;
   return (

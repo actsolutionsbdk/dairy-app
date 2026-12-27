@@ -8,7 +8,7 @@ import { PhotoEditor } from '../photo.jsx';
 import { printHtml, whatsappLink, esc } from '../print.js';
 
 export default function FarmerDetail({ isOwner }) {
-  const { t } = useT();
+  const { t, who } = useT();
   const { id } = useParams();
   const [from, setFrom] = useState(addDays(today(), -30));
   const [to, setTo] = useState(today());
@@ -23,8 +23,8 @@ export default function FarmerDetail({ isOwner }) {
   const details = (l) => (l.kind !== 'milk' ? t(l.details) : String(l.details)
     .replace(/^(Morning|Evening) (cow|buffalo) /, (m, s, k) => `${t(s)} ${t(k === 'cow' ? 'Cow' : 'Buffalo')} `)
     .replace(', fat ', `, ${t('Fat')} `).replace(', SNF ', `, ${t('SNF')} `));
-  const print = () => printHtml(`${t('Statement')} ${f.name}`, `<h1>${esc(settings?.centre_name)}</h1>
-    <h2>${f.code} · ${esc(f.name)} — ${fmtDate(from)} – ${fmtDate(to)}</h2>
+  const print = () => printHtml(`${t('Statement')} ${who(f)}`, `<h1>${esc(settings?.centre_name)}</h1>
+    <h2>${f.code} · ${esc(who(f))} — ${fmtDate(from)} – ${fmtDate(to)}</h2>
     <table><tr><th>${t('Date')}</th><th>${t('Details')}</th><th class="num">${t('Credit')}</th><th class="num">${t('Debit')}</th><th class="num">${t('Balance')}</th></tr>
     <tr><td></td><td>${t('Previous balance')}</td><td></td><td></td><td class="num">${rs(st.opening)}</td></tr>
     ${st.lines.map((l) => `<tr><td>${fmtDate(l.date)}</td><td>${kindLabel[l.kind] || ''}: ${esc(details(l))}</td><td class="num">${l.credit ? rs(l.credit) : ''}</td><td class="num">${l.debit ? rs(l.debit) : ''}</td><td class="num">${rs(l.balance)}</td></tr>`).join('')}
@@ -32,7 +32,7 @@ export default function FarmerDetail({ isOwner }) {
 
   return (
     <>
-      <Card title={`${f.code} · ${f.name}`} actions={<button onClick={() => setEditing(true)}>{t('Edit')}</button>}>
+      <Card title={`${f.code} · ${who(f)}`} actions={<button onClick={() => setEditing(true)}>{t('Edit')}</button>}>
         <PhotoEditor farmer={f} onChange={reloadF} />
         <div className="tiles">
           <div className="tile"><span>{t('Balance')}</span><b className={f.balance < 0 ? 'danger' : ''}>{rs(f.balance)}</b></div>
@@ -55,7 +55,7 @@ export default function FarmerDetail({ isOwner }) {
       </Card>
       <Card title={t('Statement')} actions={st && <>
         <button onClick={print}>🖨 {t('Print')}</button>
-        {f.phone && <a className="btn" target="_blank" rel="noreferrer" href={whatsappLink(f.phone, `${settings?.centre_name || ''}\n${f.code} ${f.name}\n${fmtDate(from)} - ${fmtDate(to)}\n${t('Balance')}: ${rs(st.closing)}`)}>💬 WhatsApp</a>}
+        {f.phone && <a className="btn" target="_blank" rel="noreferrer" href={whatsappLink(f.phone, `${settings?.centre_name || ''}\n${f.code} ${who(f)}\n${fmtDate(from)} - ${fmtDate(to)}\n${t('Balance')}: ${rs(st.closing)}`)}>💬 WhatsApp</a>}
       </>}>
         <div className="row">
           <Field label={t('From')}><Input type="date" value={from} onChange={setFrom} /></Field>

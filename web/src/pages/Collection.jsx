@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { get, post, put, del } from '../api.js';
-import { useT } from '../i18n.jsx';
+import { useT, nameMatches } from '../i18n.jsx';
 import { Card, Field, Input, Select, Msg, Table, useAction, useLoad, sum, MilkCan, canLabel } from '../ui.jsx';
 import { today, currentShift, rs, num, addDays, weekday, shortDate } from '../util.js';
 import { printSlip, slipText, whatsappLink } from '../print.js';
@@ -9,7 +9,7 @@ import { FarmerPhoto } from '../photo.jsx';
 const blank = (milkType = 'cow') => ({ code: '', milk_type: milkType, qty: '', fat: '', snf: '' });
 
 export default function Collection({ isOwner }) {
-  const { t } = useT();
+  const { t, who } = useT();
   const [date, setDate] = useState(today());
   const [shift, setShift] = useState(currentShift());
   const [form, setForm] = useState(blank());
@@ -56,10 +56,9 @@ export default function Collection({ isOwner }) {
   const farmer = picked || byCode[query];
   const matches = useMemo(() => {
     if (!query || farmer) return [];
-    const ql = query.toLowerCase();
     const digits = query.replace(/\D/g, '');
     return (farmers || [])
-      .filter((f) => String(f.code).startsWith(query) || f.name.toLowerCase().includes(ql)
+      .filter((f) => String(f.code).startsWith(query) || nameMatches(f, query)
         || (digits.length >= 3 && String(f.phone || '').includes(digits)))
       .sort((a, b) => (String(b.code).startsWith(query) - String(a.code).startsWith(query)) || a.code - b.code)
       .slice(0, 8);
@@ -112,7 +111,7 @@ export default function Collection({ isOwner }) {
       if (!farmer) throw new Error(t('Farmer code') + '?');
       const body = { farmer_id: farmer.id, date, shift, milk_type: form.milk_type, qty: form.qty, fat: form.fat, snf: form.snf || settings?.default_snf, can_id: form.can_id !== undefined ? form.can_id : (can ? can.id : null) };
       const saved = editing ? await put(`/collections/${editing}`, body) : await post('/collections', body);
-      const full = { ...saved, farmer_code: farmer.code, farmer_name: farmer.name, phone: farmer.phone };
+      const full = { ...saved, farmer_code: farmer.code, farmer_name: farmer.name, name_or: farmer.name_or, phone: farmer.phone };
       setLast(full);
       const nowFilled = can ? can.filled + +saved.qty : 0;
       const canNote = can && !editing && nowFilled >= can.capacity - 0.001 ? ` · ⚠ ${canLabel(can.name, t)} ${t('is full')}` : '';
@@ -124,7 +123,7 @@ export default function Collection({ isOwner }) {
         navigator.vibrate?.([300, 150, 300]);
         setTimeout(() => document.querySelector('.can-alert')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
       }
-      setMsg({ ok: true, text: `${saved._pending ? '📱 ' + t('Saved on this device, will sync when online') + ' · ' : '✓ '}${farmer.name}: ${saved.qty} L × ₹${saved.rate} = ${rs(saved.amount)}${canNote}` });
+      setMsg({ ok: true, text: `${saved._pending ? '📱 ' + t('Saved on this device, will sync when online') + ' · ' : '✓ '}${who(farmer)}: ${saved.qty} L × ₹${saved.rate} = ${rs(saved.amount)}${canNote}` });
       setForm(blank());
       setPicked(null);
       setEditing(null);
@@ -141,12 +140,12 @@ export default function Collection({ isOwner }) {
   };
 
   const remove = (r) => {
-    if (confirm(`${t('Delete')} ${r.farmer_name} ${r.qty} L?`)) run(async () => { await del(`/collections/${r.id}`); reload(); reloadCans(); });
+    if (confirm(`${t('Delete')} ${who(r)} ${r.qty} L?`)) run(async () => { await del(`/collections/${r.id}`); reload(); reloadCans(); });
   };
 
   const missing = (farmers || []).filter((f) => !(rows || []).some((r) => r.farmer_id === f.id));
   const [q, setQ] = useState('');
-  const shown = (rows || []).filter((r) => !q || String(r.farmer_code).startsWith(q.trim()) || r.farmer_name.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = (rows || []).filter((r) => !q || String(r.farmer_code).startsWith(q.trim()) || nameMatches(r, q));
   const totalQty = sum(rows, 'qty');
   const avgFat = totalQty ? Math.round((rows || []).reduce((a, r) => a + r.qty * r.fat, 0) / totalQty * 100) / 100 : 0;
   const isToday = date === today();
@@ -221,7 +220,7 @@ export default function Collection({ isOwner }) {
                   {matches.map((f, i) => (
                     <li key={f.id} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''}
                       onMouseDown={(e) => { e.preventDefault(); choose(f); }} onMouseEnter={() => setHi(i)}>
-                      <FarmerPhoto farmer={f} size={30} /><b>{f.code}</b> {f.name}<span className="muted">{[f.village, f.phone].filter(Boolean).join(' · ')}</span>
+                      <FarmerPhoto farmer={f} size={30} /><b>{f.code}</b> {who(f)}<span className="muted">{[f.village, f.phone].filter(Boolean).join(' · ')}</span>
                     </li>
                   ))}
                 </ul>
@@ -232,7 +231,7 @@ export default function Collection({ isOwner }) {
                 <>
                   <FarmerPhoto farmer={farmer} size={64} />
                   <div>
-                    <b>{farmer.name}</b>
+                    <b>{who(farmer)}</b>
                     <span>#{farmer.code}{farmer.village ? ' · ' + farmer.village : ''}</span>
                     {farmer.phone && <span>📞 {farmer.phone}</span>}
                   </div>
@@ -275,7 +274,7 @@ export default function Collection({ isOwner }) {
               rows={rows && shown}
               cols={[
                 { key: 'farmer_code', label: t('Code') },
-                { key: 'farmer_name', label: t('Name'), render: (r) => <>{r.farmer_name}{r._pending && <span className="badge pending" title={t('Waiting to sync')}>⏳ {t('not synced')}</span>}</> },
+                { key: 'farmer_name', label: t('Name'), render: (r) => <>{who(r)}{r._pending && <span className="badge pending" title={t('Waiting to sync')}>⏳ {t('not synced')}</span>}</> },
                 { key: 'qty', label: t('Litres'), num: true, render: (r) => <b>{num(r.qty)}</b> },
                 ...((cans || []).length ? [{ key: 'can_name', label: t('Can') }] : []),
                 { key: 'fat', label: t('Fat'), num: true },
@@ -298,7 +297,7 @@ export default function Collection({ isOwner }) {
           <div className="missing">
             <p>⏳ {t('Not yet entered')} ({missing.length}) <span className="muted">— {t('tap a name to enter milk')}</span></p>
             <div className="chips">
-              {missing.map((f) => <button key={f.id} onClick={() => pickMissing(f)}><b>{f.code}</b> {f.name}</button>)}
+              {missing.map((f) => <button key={f.id} onClick={() => pickMissing(f)}><b>{f.code}</b> {who(f)}</button>)}
             </div>
           </div>
         )}

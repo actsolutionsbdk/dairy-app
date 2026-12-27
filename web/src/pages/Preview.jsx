@@ -20,7 +20,7 @@ const time = (r) => {
 
 // Full-screen page for a display at the counter: the farmer whose milk was just entered, with the can filling.
 export default function Preview({ onExpired }) {
-  const { t, lang, setLang } = useT();
+  const { t, who, lang, setLang } = useT();
   const [data, setData] = useState(null); // { rows (today, newest first), cans, farmers }
   const [error, setError] = useState('');
   const [tapped, setTapped] = useState(null);
@@ -86,7 +86,7 @@ export default function Preview({ onExpired }) {
               {inShift.slice(0, 8).map((r) => (
                 <li key={r.id}>
                   <button className={r.id === entry.id ? 'on' : ''} onClick={() => setTapped(r.id)}>
-                    <b>{r.farmer_code}</b><span>{r.farmer_name}</span><em>{num(r.qty)} L</em>
+                    <b>{r.farmer_code}</b><span>{who(r)}</span><em>{num(r.qty)} L</em>
                   </button>
                 </li>
               ))}
@@ -99,7 +99,7 @@ export default function Preview({ onExpired }) {
 }
 
 function Entry({ entry, rows, farmer, can }) {
-  const { t } = useT();
+  const { t, who } = useT();
   // How full the can was before this farmer's milk went in, and after.
   const before = rows.filter((r) => r.can_id === entry.can_id && r.shift === entry.shift && order(r) < order(entry))
     .reduce((a, r) => a + +r.qty, 0);
@@ -116,7 +116,7 @@ function Entry({ entry, rows, farmer, can }) {
           <FarmerPhoto farmer={farmer} size={size * 0.55} />
           <div>
             <span className="pv-code">{t('Code')} {entry.farmer_code}</span>
-            <h1>{entry.farmer_name}</h1>
+            <h1>{who(entry)}</h1>
             <p>{[farmer?.village, time(entry)].filter(Boolean).join(' · ')}</p>
           </div>
         </div>

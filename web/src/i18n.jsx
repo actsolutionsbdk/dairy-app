@@ -47,6 +47,7 @@ const hi = {
   'Take photo': 'फ़ोटो खींचें', '10-day farmer report': '10 दिन की किसान रिपोर्ट', Month: 'महीना', Days: 'दिन', 'Show per day': 'रोज़ का दिखाएं', 'Net amount': 'शुद्ध रकम',
   'Net amount = milk − feed − advance in these days. Previous balance is not included; see Payments for the bill.': 'शुद्ध रकम = इन दिनों का दूध − आहार − एडवांस। पिछला बाकी शामिल नहीं है; बिल के लिए भुगतान देखें।', 'Bank details': 'बैंक विवरण', 'Account holder name': 'खाताधारक का नाम',
   Branch: 'शाखा', 'No bank details yet.': 'अभी बैंक विवरण नहीं है।', 'IFSC should be 11 characters, 5th is zero': 'IFSC 11 अक्षर का होता है, 5वां शून्य होता है', 'Choose photo': 'फ़ोटो चुनें', 'Remove photo': 'फ़ोटो हटाएं',
+  'Name in Odia': 'ओड़िया में नाम', 'Names in Odia': 'ओड़िया में नाम', 'not saved yet': 'सेव नहीं हुआ',
   Menu: 'मेनू', OK: 'ठीक है', Previous: 'पिछला', Next: 'अगला', 'Previous day': 'पिछला दिन', 'Next day': 'अगला दिन', weekly: 'साप्ताहिक', monthly: 'मासिक',
   Sun: 'रवि', Mon: 'सोम', Tue: 'मंगल', Wed: 'बुध', Thu: 'गुरु', Fri: 'शुक्र', Sat: 'शनि', Jan: 'जनवरी', Feb: 'फ़रवरी', Mar: 'मार्च', Apr: 'अप्रैल', May: 'मई', Jun: 'जून', Jul: 'जुलाई', Aug: 'अगस्त', Sep: 'सितंबर', Oct: 'अक्टूबर', Nov: 'नवंबर', Dec: 'दिसंबर',
   Bank: 'बैंक', Cash: 'नकद', Cheque: 'चेक', 'Milk bill': 'दूध बिल', Signature: 'हस्ताक्षर', 'Earlier bills': 'पुराने बिल', 'Bank / UPI list': 'बैंक / UPI सूची', 'Allow pop-ups to print': 'प्रिंट के लिए पॉप-अप की अनुमति दें',
@@ -65,17 +66,23 @@ const lookup = (lang, s, vars) => {
   return vars ? text.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m) : text;
 };
 const savedLang = () => localStorage.getItem('dairy.lang') || 'en';
+// A farmer's name in the chosen language. Rows have name or farmer_name, and name_or when an Odia name is saved.
+const nameIn = (lang, r) => (lang === 'or' && r?.name_or) || (r?.farmer_name ?? r?.name ?? '');
+export const farmerName = (r) => nameIn(savedLang(), r);
+// Both spellings, so a search works in either one.
+export const nameMatches = (r, text) => [r.farmer_name ?? r.name, r.name_or].some((n) => String(n || '').toLowerCase().includes(text.trim().toLowerCase()));
 // For code outside React components, such as printing.
 export const translate = (s, vars) => lookup(savedLang(), s, vars);
 
-const Ctx = createContext({ t: (s) => s, lang: 'en', setLang: () => {} });
+const Ctx = createContext({ t: (s) => s, who: (r) => nameIn('en', r), lang: 'en', setLang: () => {} });
 
 export function I18nProvider({ children }) {
   const [lang, setLangState] = useState(savedLang);
   const setLang = (l) => { localStorage.setItem('dairy.lang', l); setLangState(l); };
   const t = (s, vars) => lookup(lang, s, vars);
+  const who = (r) => nameIn(lang, r);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  return <Ctx.Provider value={{ t, lang, setLang }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ t, who, lang, setLang }}>{children}</Ctx.Provider>;
 }
 
 export const useT = () => useContext(Ctx);

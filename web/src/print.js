@@ -1,5 +1,5 @@
 import { fmtDate, rs } from './util.js';
-import { translate as t } from './i18n.jsx';
+import { translate as t, farmerName } from './i18n.jsx';
 import odia400 from './assets/fonts/noto-sans-oriya-oriya-400-normal.woff2';
 import odia700 from './assets/fonts/noto-sans-oriya-oriya-700-normal.woff2';
 
@@ -33,7 +33,7 @@ export function slipText(settings, c) {
   return [
     settings?.centre_name || t('Dairy Centre'),
     `${fmtDate(c.date)} ${shiftName(c.shift)}`,
-    `${t('Farmer')}: ${c.farmer_code} ${c.farmer_name}`,
+    `${t('Farmer')}: ${c.farmer_code} ${farmerName(c)}`,
     `${t('Milk')} (${milkName(c.milk_type)}): ${c.qty} L`,
     `${t('Fat')} ${c.fat}  ${t('SNF')} ${c.snf}`,
     `${t('Rate')} ₹${c.rate}/L  ${t('Amount')} ${rs(c.amount)}`,
@@ -45,7 +45,7 @@ export function printSlip(settings, c) {
     <div class="muted">${esc(settings?.centre_address || '')}</div>
     <table>
       <tr><td>${t('Date')}</td><td>${fmtDate(c.date)} ${shiftName(c.shift)}</td></tr>
-      <tr><td>${t('Farmer')}</td><td>${esc(c.farmer_code)} · ${esc(c.farmer_name)}</td></tr>
+      <tr><td>${t('Farmer')}</td><td>${esc(c.farmer_code)} · ${esc(farmerName(c))}</td></tr>
       <tr><td>${t('Milk')}</td><td>${milkName(c.milk_type)}</td></tr>
       <tr><td>${t('Litres')}</td><td>${c.qty}</td></tr>
       <tr><td>${t('Fat')} / ${t('SNF')}</td><td>${c.fat} / ${c.snf}</td></tr>
@@ -64,7 +64,7 @@ export function billText(settings, b) {
   return [
     settings?.centre_name || t('Dairy Centre'),
     `${t('Bill')} ${fmtDate(b.period_from)} - ${fmtDate(b.period_to)}`,
-    `${b.farmer_code} ${b.farmer_name}`,
+    `${b.farmer_code} ${farmerName(b)}`,
     `${t('Milk')} ${b.milk_qty} L: ${rs(b.milk_amount)}`,
     `${t('Feed')}: -${rs(b.feed_amount)}`,
     `${t('Advance')}: -${rs(b.advance_amount)}`,
@@ -76,7 +76,7 @@ export function billHtml(settings, b) {
   return `<div class="page"><h1>${esc(settings?.centre_name || t('Dairy Centre'))}</h1>
     <div class="muted">${esc(settings?.centre_address || '')} ${esc(settings?.centre_phone || '')}</div>
     <h2>${t('Milk bill')} ${fmtDate(b.period_from)} – ${fmtDate(b.period_to)}</h2>
-    <div>${t('Farmer')}: <b>${esc(b.farmer_code)} · ${esc(b.farmer_name)}</b> ${esc(b.village || '')}</div>
+    <div>${t('Farmer')}: <b>${esc(b.farmer_code)} · ${esc(farmerName(b))}</b> ${esc(b.village || '')}</div>
     <table>
       <tr><td>${t('Previous balance')}</td><td class="num">${rs(b.opening_balance)}</td></tr>
       <tr><td>${t('Milk')} ${b.milk_qty} L</td><td class="num">+ ${rs(b.milk_amount)}</td></tr>

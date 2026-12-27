@@ -111,10 +111,11 @@ export function Modal({ title, onClose, children }) {
 }
 
 export function FarmerSelect({ value, onChange, farmers, ...p }) {
+  const { who } = useT();
   return (
     <select {...p} value={value ?? ''} onChange={(e) => onChange(e.target.value ? +e.target.value : '')}>
       <option value="">—</option>
-      {(farmers || []).map((f) => <option key={f.id} value={f.id}>{f.code} · {f.name}</option>)}
+      {(farmers || []).map((f) => <option key={f.id} value={f.id}>{f.code} · {who(f)}</option>)}
     </select>
   );
 }

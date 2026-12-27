@@ -5,7 +5,7 @@ import { Card, Field, Input, Select, Msg, Modal, Table, FarmerSelect, useAction,
 import { rs, num, fmtDate, today, addDays } from '../util.js';
 
 function IssueForm({ farmers, items, onDone }) {
-  const { t } = useT();
+  const { t, who } = useT();
   const [f, setF] = useState({ date: today(), qty: 1 });
   const { msg, setMsg, busy, run } = useAction();
   const item = items?.find((i) => i.id === +f.item_id);
@@ -15,7 +15,7 @@ function IssueForm({ farmers, items, onDone }) {
     run(async () => {
       await post('/feed/issues', f);
       const farmer = farmers.find((x) => x.id === f.farmer_id);
-      setMsg({ ok: true, text: `✓ ${farmer?.name}: ${f.qty} ${item.unit} ${item.name} = ${rs(f.qty * rate)}` });
+      setMsg({ ok: true, text: `✓ ${who(farmer)}: ${f.qty} ${item.unit} ${item.name} = ${rs(f.qty * rate)}` });
       setF({ date: f.date, qty: 1, item_id: f.item_id });
       onDone();
     });
@@ -71,7 +71,7 @@ function PurchaseForm({ items, onDone }) {
 }
 
 export default function Feed({ isOwner }) {
-  const { t } = useT();
+  const { t, who } = useT();
   const [farmers] = useLoad('/farmers');
   const [items, reloadItems] = useLoad('/feed/stock');
   const [from, setFrom] = useState(addDays(today(), -30));
@@ -102,7 +102,7 @@ export default function Feed({ isOwner }) {
         <div className="row"><Field label={t('From')}><Input type="date" value={from} onChange={setFrom} /></Field></div>
         <Table rows={issues} cols={[
           { key: 'date', label: t('Date'), render: (r) => fmtDate(r.date) },
-          { key: 'farmer_name', label: t('Farmers'), render: (r) => `${r.farmer_code} · ${r.farmer_name}` },
+          { key: 'farmer_name', label: t('Farmers'), render: (r) => `${r.farmer_code} · ${who(r)}` },
           { key: 'item_name', label: t('Feed') },
           { key: 'qty', label: t('Quantity'), num: true, render: (r) => `${num(r.qty)} ${r.unit}` },
           { key: 'rate', label: t('Rate'), num: true },
