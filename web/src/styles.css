@@ -442,3 +442,44 @@ h3.sub { font-size: 14px; margin: 16px 0 6px; color: #355; }
 .fullscreen-btn { flex: none; width: 40px; height: 40px; min-height: 40px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: rgba(255,255,255,.14); box-shadow: none; color: #fff; cursor: pointer; }
 .fullscreen-btn:hover { background: rgba(255,255,255,.26); }
 @media (max-width: 760px) { .topbar { gap: 8px; } .topbar .brand { min-width: 0; overflow: hidden; } }
+
+/* Milk entry fills the whole screen: the menu opens from ☰ instead of taking space at the side */
+@media screen and (min-width: 761px) {
+  .app.wide { grid-template-columns: minmax(0, 1fr); }
+  .app.wide .menu-btn { display: block; }
+  .app.wide .content { max-width: none; }
+  .app.wide .sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 270px; padding: 0 8px 16px; overflow-y: auto; z-index: 40;
+    visibility: hidden; transform: translateX(-105%); transition: transform .2s ease, visibility .2s; }
+  .app.wide .sidebar.open { visibility: visible; transform: none; box-shadow: 2px 0 12px rgba(0,0,0,.2); }
+  .app.wide .drawer-head { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px 8px; padding: 18px 16px; background: var(--green); color: #fff; }
+  .app.wide .drawer-head b { font-size: 18px; } .app.wide .drawer-head span { font-size: 13px; opacity: .85; }
+  .app.wide .backdrop { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 35; }
+}
+/* Computer: entry form on the left, today's list on the right, each scrolling inside the screen height */
+@media screen and (min-width: 1100px) and (min-height: 640px) {
+  .app.wide { height: 100vh; height: 100dvh; grid-template-rows: auto minmax(0, 1fr); }
+  .app.wide .content { display: grid; grid-template-columns: minmax(480px, 5fr) minmax(0, 7fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 12px 16px; overflow: hidden; }
+  .app.wide .content:has(> .can-alert) { grid-template-rows: auto auto auto minmax(0, 1fr); }
+  .app.wide .content > * { grid-column: 1 / -1; margin: 0; }
+  .app.wide .content > .card { grid-column: auto; min-height: 0; overflow-y: auto; }
+  .app.wide .entry2 { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; }
+  .app.wide .farmer-box { grid-column: auto; }
+  .app.wide .farmer-card { min-height: 64px; padding: 6px 12px; }
+  .app.wide .nums input { font-size: 26px; font-weight: 700; }
+  .app.wide .amount-box { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; grid-template-columns: auto 1fr; align-items: center; gap: 0 16px; }
+  .app.wide .amount-box .rate, .app.wide .amount-box .amt { margin: 0; white-space: nowrap; }
+  .app.wide .amount-box button { grid-row: 1 / -1; margin: 0; width: auto; min-width: 100px; }
+}
+@media screen and (min-width: 1100px) and (min-height: 900px) { .app.wide .farmer-card { min-height: 170px; } }
+/* On a short screen the "can is full" message takes the place of the totals, so the form still fits */
+@media screen and (min-width: 1100px) and (min-height: 640px) and (max-height: 899px) {
+  .app.wide .content:has(> .can-alert) { grid-template-rows: auto auto minmax(0, 1fr); }
+  .app.wide .content:has(> .can-alert) > .report-tiles { display: none; }
+}
+/* Phone: the entry form comes before the totals */
+@media screen and (max-width: 760px) {
+  .app.wide .content { display: flex; flex-direction: column; }
+  .app.wide .content > .report-tiles { order: 1; }
+  .app.wide .content > .entry-card ~ .card { order: 2; }
+}
+.farmer-card .avatar.empty { display: inline-flex; }
