@@ -20,7 +20,7 @@ export default {
   'milk entries are not sent to the server yet. Log out anyway? They stay on this device and are sent after you log in again.': 'ଟି କ୍ଷୀର ଏଣ୍ଟ୍ରି ଏପର୍ଯ୍ୟନ୍ତ ସର୍ଭରକୁ ଯାଇନାହିଁ। ତଥାପି ଲଗ୍ ଆଉଟ୍ କରିବେ କି? ସେଗୁଡ଼ିକ ଏହି ଡିଭାଇସରେ ରହିବ ଏବଂ ଆପଣ ପୁଣି ଲଗ୍ ଇନ୍ କଲେ ପଠାଯିବ।',
 
   // Dates
-  Today: 'ଆଜି', Date: 'ତାରିଖ', From: 'ଠାରୁ', To: 'ପର୍ଯ୍ୟନ୍ତ', Month: 'ମାସ', Days: 'ଦିନ', days: 'ଦିନ', weekly: 'ସାପ୍ତାହିକ', monthly: 'ମାସିକ',
+  L: 'ଲି.', Daytime: 'ଦିନ', Today: 'ଆଜି', Date: 'ତାରିଖ', From: 'ଠାରୁ', To: 'ପର୍ଯ୍ୟନ୍ତ', Month: 'ମାସ', Days: 'ଦିନ', days: 'ଦିନ', weekly: 'ସାପ୍ତାହିକ', monthly: 'ମାସିକ',
   'Previous day': 'ପୂର୍ବ ଦିନ', 'Next day': 'ପର ଦିନ', Sun: 'ରବି', Mon: 'ସୋମ', Tue: 'ମଙ୍ଗଳ', Wed: 'ବୁଧ', Thu: 'ଗୁରୁ', Fri: 'ଶୁକ୍ର', Sat: 'ଶନି',
   Jan: 'ଜାନୁଆରୀ', Feb: 'ଫେବୃଆରୀ', Mar: 'ମାର୍ଚ୍ଚ', Apr: 'ଅପ୍ରେଲ', May: 'ମଇ', Jun: 'ଜୁନ', Jul: 'ଜୁଲାଇ', Aug: 'ଅଗଷ୍ଟ', Sep: 'ସେପ୍ଟେମ୍ବର', Oct: 'ଅକ୍ଟୋବର', Nov: 'ନଭେମ୍ବର', Dec: 'ଡିସେମ୍ବର',
 

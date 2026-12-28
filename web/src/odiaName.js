@@ -415,6 +415,27 @@ add(`
 କୁନି kuni
 କୁନା kuna
 `);
+// Places, and words in the name of a milk centre
+add(`
+ପୁର pur
+ଗାଁ gaon
+ନଗର nagar
+ଭଦ୍ରକ bhadrak
+ବାସୁଦେବପୁର basudevpur basudebpur
+ମିର୍ଜାପୁର mirjapur mirzapur
+କମରଗାଁ kamargan kamargaon
+ଓଡ଼ିଶା odisha orissa
+ଡେରି dairy diary
+ଫାର୍ମ farm farms
+କ୍ଷୀର milk
+ସଂଗ୍ରହ collection
+କେନ୍ଦ୍ର centre center
+ମୋର my
+କ୍ୟାନ can
+ଶ୍ରୀ shri shree sri
+ଆଣ୍ଡ and
+ମୁଖ୍ୟ main
+`);
 const INITIALS = { a: 'ଏ', b: 'ବି', c: 'ସି', d: 'ଡି', e: 'ଇ', f: 'ଏଫ୍', g: 'ଜି', h: 'ଏଚ୍', i: 'ଆଇ', j: 'ଜେ', k: 'କେ', l: 'ଏଲ୍', m: 'ଏମ୍', n: 'ଏନ୍', o: 'ଓ', p: 'ପି', q: 'କ୍ୟୁ', r: 'ଆର୍', s: 'ଏସ୍', t: 'ଟି', u: 'ୟୁ', v: 'ଭି', w: 'ଡବ୍ଲ୍ୟୁ', x: 'ଏକ୍ସ', y: 'ୱାଇ', z: 'ଜେଡ୍' };
 
 // ---------- by sound ----------
@@ -473,3 +494,9 @@ export function odiaName(name) {
     return /^[a-z]+$/.test(x) ? oneWord(x) ?? w : w;
   }).join('')).join(' ');
 }
+
+// Any short text in Odia, such as a village, "C1" or "Sample Dairy 2": words by sound, and numbers in Odia digits.
+export const odiaDigits = (v) => String(v ?? '').replace(/[0-9]/g, (d) => '୦୧୨୩୪୫୬୭୮୯'[d]);
+// Back to 0-9, for what is searched and saved.
+export const plainDigits = (v) => String(v ?? '').replace(/[୦-୯]/g, (d) => '୦୧୨୩୪୫୬୭୮୯'.indexOf(d));
+export const odiaText = (v) => odiaDigits(String(v ?? '').replace(/[a-z]+/gi, (w) => odiaName(w)));
