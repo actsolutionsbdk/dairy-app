@@ -12,6 +12,8 @@
 .grid2 > *, .entry2 > * { min-width: 0; }
 @media (max-width: 760px) { .app { grid-template-columns: minmax(0, 1fr); } }
 
+.keyboard-open .bottom-nav { display: none; }
+
 /* Before Chrome 79: no min(), max() or clamp(). */
 @supports not (width: min(1px, 2px)) {
   .modal { width: 100%; max-width: 760px; }
