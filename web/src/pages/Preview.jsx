@@ -1,26 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get, getSession } from '../api.js';
-import { useT, LANGS } from '../i18n.jsx';
+import { useT, OdiaOnly } from '../i18n.jsx';
+import { odiaDigits, odiaText } from '../odiaName.js';
 import { MilkCan, canLabel, sum } from '../ui.jsx';
 import { FarmerPhoto } from '../photo.jsx';
 import SyncBadge from '../SyncBadge.jsx';
 import { FullscreenButton } from '../fullscreen.jsx';
-import { today, currentShift, rs, num } from '../util.js';
+import { today, currentShift, rs as rupees, num as number } from '../util.js';
 
 const POLL_MS = 3000;
 const LOOK_BACK_MS = 20000; // an older entry that was tapped stays this long, then the newest shows again
 
 // Entries waiting on this device ("local-<time>-<n>") are newer than anything already on the server.
 const order = (r) => (String(r.id).startsWith('local-') ? 1e15 + +String(r.id).split('-')[1] : +r.id);
-const time = (r) => {
+// This page is always in Odia, so numbers use Odia digits too.
+const num = (n) => odiaDigits(number(n));
+const rs = (n) => odiaDigits(rupees(n));
+const centreName = (t) => (getSession()?.farm?.name ? odiaText(getSession().farm.name) : t('Dairy Centre'));
+const time = (r, t) => {
   const d = new Date(String(r.created_at || '').replace(' ', 'T').replace(/Z?$/, 'Z')); // the server stores UTC
-  return isNaN(d) ? '' : d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  if (isNaN(d)) return '';
+  const h = d.getHours();
+  return `${t(h < 12 ? 'Morning' : h < 16 ? 'Daytime' : 'Evening')} ${odiaDigits(`${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`)}`;
 };
 
 // Full-screen page for a display at the counter: the farmer whose milk was just entered, with the can filling.
-export default function Preview({ onExpired }) {
-  const { t, who, lang, setLang } = useT();
+export default function Preview(props) {
+  return <OdiaOnly><PreviewPage {...props} /></OdiaOnly>;
+}
+
+function PreviewPage({ onExpired }) {
+  const { t, who } = useT();
   const [data, setData] = useState(null); // { rows (today, newest first), cans, farmers }
   const [error, setError] = useState('');
   const [tapped, setTapped] = useState(null);
@@ -62,17 +73,14 @@ export default function Preview({ onExpired }) {
   const litres = inShift.reduce((a, r) => a + +r.qty, 0);
 
   return (
-    <div className="preview-page">
+    <div className="preview-page" lang="or">
       <header>
         <Link to="/" className="pv-back" aria-label={t('Home')}>←</Link>
-        <strong>🥛 {getSession()?.farm?.name || t('Dairy Centre')}</strong>
+        <strong>🥛 {centreName(t)}</strong>
         <span className="pv-shift">{shift === 'M' ? '🌅 ' + t('Morning') : '🌇 ' + t('Evening')}</span>
         <span className="spacer" />
         <SyncBadge />
         <FullscreenButton />
-        <select className="lang" value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t('Language')}>
-          {LANGS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
       </header>
       {error && <div className="msg err">{t(error)}</div>}
       {data && !entry && <div className="pv-wait"><MilkCan size={170} /><p>{t('Waiting for the first milk entry of today')}</p></div>}
@@ -81,12 +89,12 @@ export default function Preview({ onExpired }) {
           <Entry key={entry.id} entry={entry} rows={data.rows}
             farmer={data.farmers.find((f) => f.id === entry.farmer_id)} can={data.cans.find((c) => c.id === entry.can_id)} />
           <aside>
-            <div className="pv-total"><span>{t('Farmers')} <b>{new Set(inShift.map((r) => r.farmer_id)).size}</b></span><span>{t('Milk')} <b>{num(litres)} L</b></span></div>
+            <div className="pv-total"><span>{t('Farmers')} <b>{num(new Set(inShift.map((r) => r.farmer_id)).size)}</b></span><span>{t('Milk')} <b>{num(litres)} {t('L')}</b></span></div>
             <ul>
               {inShift.slice(0, 8).map((r) => (
                 <li key={r.id}>
                   <button className={r.id === entry.id ? 'on' : ''} onClick={() => setTapped(r.id)}>
-                    <b>{r.farmer_code}</b><span>{who(r)}</span><em>{num(r.qty)} L</em>
+                    <b>{odiaDigits(r.farmer_code)}</b><span>{who(r)}</span><em>{num(r.qty)} {t('L')}</em>
                   </button>
                 </li>
               ))}
@@ -111,7 +119,7 @@ function Entry({ entry, rows, farmer, can }) {
   const [poured, setPoured] = useState(false);
   useEffect(() => { const h = setTimeout(() => setPoured(true), 500); return () => clearTimeout(h); }, []);
   const size = useCanSize();
-  const canName = can && canLabel(can.name, t);
+  const canName = can && odiaText(canLabel(can.name, t));
 
   return (
     <>
@@ -119,9 +127,9 @@ function Entry({ entry, rows, farmer, can }) {
         <div className="pv-who">
           <FarmerPhoto farmer={farmer} size={size * 0.55} />
           <div>
-            <span className="pv-code">{t('Code')} {entry.farmer_code}</span>
+            <span className="pv-code">{t('Code')} {odiaDigits(entry.farmer_code)}</span>
             <h1>{who(entry)}</h1>
-            <p>{[farmer?.village, time(entry)].filter(Boolean).join(' · ')}</p>
+            <p>{[odiaText(farmer?.village), time(entry, t)].filter(Boolean).join(' · ')}</p>
           </div>
         </div>
         <div className="pv-big">
@@ -139,9 +147,9 @@ function Entry({ entry, rows, farmer, can }) {
       <section className="pv-can">
         {can ? (
           <>
-            <MilkCan pct={(poured ? after : before) / can.capacity * 100} size={size} full={poured && after >= can.capacity - 0.001} name={can.name} />
+            <MilkCan pct={(poured ? after : before) / can.capacity * 100} size={size} full={poured && after >= can.capacity - 0.001} name={odiaText(can.name)} farm={centreName(t)} />
             <b>{canName}</b>
-            <span>{num(after)} / {num(can.capacity)} L</span>
+            <span>{num(after)} / {num(can.capacity)} {t('L')}</span>
             {after >= can.capacity - 0.001 && <span className="pv-full">{canName} {t('is full')}</span>}
           </>
         ) : <><MilkCan size={size} /><span>{t('No can chosen')}</span></>}

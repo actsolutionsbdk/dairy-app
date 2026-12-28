@@ -1,6 +1,7 @@
 // UI text: English is the key; Hindi translations below. Add more languages the same way.
 import { createContext, useContext, useEffect, useState } from 'react';
 import or from './i18n-or.js';
+import { odiaDigits, odiaText } from './odiaName.js';
 
 const hi = {
   Dashboard: 'डैशबोर्ड', 'Dairy Centre': 'डेयरी केंद्र', 'Milk entry': 'दूध एंट्री', Farmers: 'किसान', 'Rate chart': 'रेट चार्ट', 'Cattle feed': 'पशु आहार',
@@ -74,7 +75,7 @@ export const nameMatches = (r, text) => [r.farmer_name ?? r.name, r.name_or].som
 // For code outside React components, such as printing.
 export const translate = (s, vars) => lookup(savedLang(), s, vars);
 
-const Ctx = createContext({ t: (s) => s, who: (r) => nameIn('en', r), lang: 'en', setLang: () => {} });
+const Ctx = createContext({ t: (s) => s, who: (r) => nameIn('en', r), digits: (n) => n, lang: 'en', setLang: () => {} });
 
 export function I18nProvider({ children }) {
   const [lang, setLangState] = useState(savedLang);
@@ -82,7 +83,12 @@ export function I18nProvider({ children }) {
   const t = (s, vars) => lookup(lang, s, vars);
   const who = (r) => nameIn(lang, r);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  return <Ctx.Provider value={{ t, who, lang, setLang }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ t, who, digits: (n) => n, lang, setLang }}>{children}</Ctx.Provider>;
 }
+
+// Shows everything inside it in Odia, whatever language is chosen on the device. A farmer without a saved Odia name
+// gets the automatic spelling.
+const ODIA = { t: (s, vars) => lookup('or', s, vars), who: (r) => r?.name_or || odiaText(r?.farmer_name ?? r?.name), digits: odiaDigits, lang: 'or', setLang: () => {} };
+export const OdiaOnly = ({ children }) => <Ctx.Provider value={ODIA}>{children}</Ctx.Provider>;
 
 export const useT = () => useContext(Ctx);
