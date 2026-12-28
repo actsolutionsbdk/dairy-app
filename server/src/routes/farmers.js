@@ -4,7 +4,7 @@ import { HttpError, ownerOnly } from '../auth.js';
 import { pick, insert, update, need } from '../crud.js';
 import { statement, balanceAsOf } from '../ledger.js';
 
-const FIELDS = ['code', 'name', 'father_name', 'village', 'address', 'phone', 'milk_type', 'bank_account', 'bank_name', 'ifsc', 'upi', 'aadhaar', 'category', 'account_holder', 'bank_branch', 'opening_balance', 'active'];
+const FIELDS = ['code', 'name', 'name_or', 'father_name', 'village', 'address', 'phone', 'milk_type', 'bank_account', 'bank_name', 'ifsc', 'upi', 'aadhaar', 'category', 'account_holder', 'bank_branch', 'opening_balance', 'active'];
 export const CATEGORIES = ['Gen', 'OBC', 'SEBC', 'SC', 'ST'];
 // Social category: accepts any spelling (gen, General, obc, ...) and stores Gen / OBC / SEBC / SC / ST.
 function farmerData(body) {
@@ -26,7 +26,7 @@ farmers.get('/farmers', async (req, res) => {
   if (req.query.search) {
     params.push('%' + req.query.search + '%');
     params.push(Number(req.query.search) || -1);
-    where += ' AND (name LIKE $1 OR village LIKE $1 OR phone LIKE $1 OR code = $2)';
+    where += ' AND (name LIKE $1 OR name_or LIKE $1 OR village LIKE $1 OR phone LIKE $1 OR code = $2)';
   }
   if (req.query.active !== 'all') where += ' AND active';
   const { rows } = await q(`SELECT f.*, (SELECT UNIX_TIMESTAMP(p.updated_at) FROM farmer_photos p WHERE p.farmer_id=f.id) AS photo_v FROM farmers f WHERE ${where} ORDER BY code`, params);

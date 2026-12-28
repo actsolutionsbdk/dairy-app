@@ -14,8 +14,8 @@ function SaleForm({ sale, onDone }) {
     <form onSubmit={save} className="form-grid">
       <Field label={t('Date')}><Input type="date" value={f.date} onChange={set('date')} /></Field>
       <Field label={t('Shift')}><Select value={f.shift} onChange={set('shift')} options={[['M', t('Morning')], ['E', t('Evening')]]} /></Field>
-      <Field label={t('Buyer')}><Input value={f.buyer} onChange={set('buyer')} required list="buyers" placeholder="Dairy plant / hotel / local" /></Field>
-      <Field label={t('Milk type')}><Select value={f.milk_type} onChange={set('milk_type')} options={[['mixed', 'Mixed'], ['cow', t('Cow')], ['buffalo', t('Buffalo')]]} /></Field>
+      <Field label={t('Buyer')}><Input value={f.buyer} onChange={set('buyer')} required list="buyers" placeholder={t('Dairy plant / hotel / local')} /></Field>
+      <Field label={t('Milk type')}><Select value={f.milk_type} onChange={set('milk_type')} options={[['mixed', t('Mixed')], ['cow', t('Cow')], ['buffalo', t('Buffalo')]]} /></Field>
       <Field label={t('Litres')}><Input value={f.qty} onChange={set('qty')} inputMode="decimal" required /></Field>
       <Field label={t('Fat')}><Input value={f.fat} onChange={set('fat')} inputMode="decimal" /></Field>
       <Field label={t('SNF')}><Input value={f.snf} onChange={set('snf')} inputMode="decimal" /></Field>
@@ -37,7 +37,7 @@ function ExpenseForm({ onDone }) {
     <form onSubmit={save} className="form-grid">
       <Field label={t('Date')}><Input type="date" value={f.date} onChange={(v) => setF({ ...f, date: v })} /></Field>
       <Field label={t('Category')}><Input value={f.category} onChange={(v) => setF({ ...f, category: v })} list="exp-cats" required /></Field>
-      <datalist id="exp-cats">{['Salary', 'Electricity', 'Transport', 'Diesel', 'Repairs', 'Chemicals / testing', 'Rent', 'Other'].map((c) => <option key={c} value={c} />)}</datalist>
+      <datalist id="exp-cats">{['Salary', 'Electricity', 'Transport', 'Diesel', 'Repairs', 'Chemicals / testing', 'Rent', 'Other'].map((c) => <option key={c} value={t(c)} />)}</datalist>
       <Field label={t('Amount')}><Input value={f.amount} onChange={(v) => setF({ ...f, amount: v })} inputMode="decimal" required /></Field>
       <Field label={t('Note')}><Input value={f.note} onChange={(v) => setF({ ...f, note: v })} /></Field>
       <div className="wide"><Msg msg={msg} /><button className="primary" disabled={busy}>{t('Save')}</button></div>
@@ -62,7 +62,7 @@ export default function Sales() {
       <datalist id="buyers">{[...new Set((rows || []).map((r) => r.buyer))].map((b) => <option key={b} value={b} />)}</datalist>
       <Card title={t('Sales')} actions={<button className="primary" onClick={() => setModal({ type: 'sale' })}>+ {t('Add')}</button>}>
         <Table rows={rows} onRow={(r) => setModal({ type: 'sale', sale: r })} cols={[
-          { key: 'date', label: t('Date'), render: (r) => `${fmtDate(r.date)} ${r.shift || ''}` },
+          { key: 'date', label: t('Date'), render: (r) => `${fmtDate(r.date)} ${r.shift ? t(r.shift === 'M' ? 'Morning' : 'Evening') : ''}` },
           { key: 'buyer', label: t('Buyer') },
           { key: 'qty', label: t('Litres'), num: true, render: (r) => num(r.qty) },
           { key: 'fat', label: t('Fat'), num: true },

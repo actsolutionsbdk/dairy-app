@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS farmers (
   id INT AUTO_INCREMENT PRIMARY KEY,
   code INT NOT NULL UNIQUE,
   name VARCHAR(100) NOT NULL,
+  name_or VARCHAR(100) CHARACTER SET utf8mb4, -- name in Odia letters
   father_name VARCHAR(100),
   village VARCHAR(100),
   phone VARCHAR(20),

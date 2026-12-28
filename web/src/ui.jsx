@@ -1,7 +1,8 @@
 import canImg from './assets/milk-can.jpg';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { get, getSession } from './api.js';
 import { useT } from './i18n.jsx';
+import { plainDigits } from './odiaName.js';
 
 // Load data from the API and reload on demand.
 export function useLoad(path, deps = []) {
@@ -30,6 +31,25 @@ export function Input({ value, onChange, ...p }) {
   return <input {...p} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
 }
 
+// A box that shows Odia digits when Odia is chosen. It takes 0-9 or ୦-୯ from the keyboard and always gives back 0-9.
+export function DigitInput({ value, onChange, ...p }) {
+  const { digits } = useT();
+  const [typed, setTyped] = useState(null); // { el, caret, raw }: raw while a phone keyboard is still composing the text
+  useLayoutEffect(() => {
+    // Changing the digits moves the cursor to the end, so put it back where the person was typing.
+    if (typed && typed.raw == null && document.activeElement === typed.el) typed.el.setSelectionRange(typed.caret, typed.caret);
+  }, [typed]);
+  return (
+    <input {...p} value={typed?.raw ?? String(digits(value ?? ''))}
+      onChange={(e) => {
+        const el = e.target;
+        setTyped({ el, caret: el.selectionStart, raw: e.nativeEvent.isComposing ? el.value : null });
+        onChange(plainDigits(el.value));
+      }}
+      onCompositionEnd={(e) => setTyped({ el: e.target, caret: e.target.selectionStart, raw: null })} />
+  );
+}
+
 export function Select({ value, onChange, options, ...p }) {
   return (
     <select {...p} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
@@ -39,8 +59,9 @@ export function Select({ value, onChange, options, ...p }) {
 }
 
 export function Msg({ msg }) {
+  const { t } = useT();
   if (!msg) return null;
-  return <div className={'msg ' + (msg.ok ? 'ok' : 'err')}>{msg.text}</div>;
+  return <div className={'msg ' + (msg.ok ? 'ok' : 'err')}>{t(msg.text)}</div>;
 }
 
 // Runs an async action and shows success / error text.
@@ -110,22 +131,27 @@ export function Modal({ title, onClose, children }) {
 }
 
 export function FarmerSelect({ value, onChange, farmers, ...p }) {
+  const { who } = useT();
   return (
     <select {...p} value={value ?? ''} onChange={(e) => onChange(e.target.value ? +e.target.value : '')}>
       <option value="">—</option>
-      {(farmers || []).map((f) => <option key={f.id} value={f.id}>{f.code} · {f.name}</option>)}
+      {(farmers || []).map((f) => <option key={f.id} value={f.id}>{f.code} · {who(f)}</option>)}
     </select>
   );
 }
 
 export const sum = (rows, k) => Math.round((rows || []).reduce((a, r) => a + (+r[k] || 0), 0) * 100) / 100;
 
+// "Can 1" already says what it is, but a can named "1" needs the word in front.
+const CAN_WORD = /^(can|कैन|କ୍ୟାନ)\s*/i;
+export const canLabel = (name, t) => (CAN_WORD.test(String(name)) ? name : `${t('Can')} ${name}`);
+
 // A milk can picture that fills with milk as litres are added (pct 0–100).
 export function MilkCan({ pct = 0, size = 60, full = false, label, name, farm }) {
   const p = Math.max(0, Math.min(100, pct || 0));
   // Painted name plate: farm name and can number, like the marking on a real can.
   const farmName = farm ?? (getSession()?.farm?.name || '');
-  const num = String(name ?? '').replace(/^(can|कैन)\s*/i, '');
+  const num = String(name ?? '').replace(CAN_WORD, '');
   return (
     <div className={'milkcan' + (full ? ' full' : '')} style={{ width: size, height: Math.round(size * 416 / 240) }} title={label}>
       <img src={canImg} alt="" draggable="false" />

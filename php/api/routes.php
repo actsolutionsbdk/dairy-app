@@ -255,7 +255,7 @@ function make_bill(int $farmerId, string $from, string $to): array {
 }
 
 // ======================= Farmers =======================
-const FARMER_FIELDS = ['code', 'name', 'father_name', 'village', 'address', 'phone', 'milk_type', 'bank_account', 'bank_name', 'ifsc', 'upi', 'aadhaar', 'category', 'account_holder', 'bank_branch', 'opening_balance', 'active'];
+const FARMER_FIELDS = ['code', 'name', 'name_or', 'father_name', 'village', 'address', 'phone', 'milk_type', 'bank_account', 'bank_name', 'ifsc', 'upi', 'aadhaar', 'category', 'account_holder', 'bank_branch', 'opening_balance', 'active'];
 const CATEGORIES = ['Gen', 'OBC', 'SEBC', 'SC', 'ST'];
 // Social category: accepts any spelling (gen, General, obc, ...) and stores Gen / OBC / SEBC / SC / ST.
 function farmer_data(array $b): array {
@@ -274,7 +274,7 @@ route('GET', '/farmers', function () {
     $params = []; $where = 'TRUE';
     if (!empty($_GET['search'])) {
         $params = ['%' . $_GET['search'] . '%', is_numeric($_GET['search']) ? (int)$_GET['search'] : -1];
-        $where .= ' AND (name LIKE $1 OR village LIKE $1 OR phone LIKE $1 OR code = $2)';
+        $where .= ' AND (name LIKE $1 OR name_or LIKE $1 OR village LIKE $1 OR phone LIKE $1 OR code = $2)';
     }
     if (($_GET['active'] ?? '') !== 'all') $where .= ' AND active';
     $rows = q("SELECT f.*, (SELECT UNIX_TIMESTAMP(p.updated_at) FROM farmer_photos p WHERE p.farmer_id=f.id) AS photo_v FROM farmers f WHERE $where ORDER BY code", $params)['rows'];
@@ -535,7 +535,7 @@ function build_collection(array $b, array $user): array {
 route('GET', '/collections', function () {
     current_user();
     [$where, $params] = filters(['date' => 'c.date = ?', 'from' => 'c.date >= ?', 'to' => 'c.date <= ?', 'shift' => 'c.shift = ?', 'farmer_id' => 'c.farmer_id = ?']);
-    return ok(q("SELECT c.*, f.code AS farmer_code, f.name AS farmer_name, k.name AS can_name FROM collections c JOIN farmers f ON f.id=c.farmer_id LEFT JOIN cans k ON k.id=c.can_id
+    return ok(q("SELECT c.*, f.code AS farmer_code, f.name AS farmer_name, f.name_or, k.name AS can_name FROM collections c JOIN farmers f ON f.id=c.farmer_id LEFT JOIN cans k ON k.id=c.can_id
       $where ORDER BY c.date DESC, c.shift, c.created_at DESC LIMIT 5000", $params)['rows']);
 });
 
@@ -598,7 +598,7 @@ route('DELETE', '/feed/purchases/:id', function ($p) { owner_only(); return ok(r
 route('GET', '/feed/issues', function () {
     current_user();
     [$where, $params] = filters(['farmer_id' => 's.farmer_id = ?', 'from' => 's.date >= ?', 'to' => 's.date <= ?']);
-    return ok(q("SELECT s.*, i.name AS item_name, i.unit, f.code AS farmer_code, f.name AS farmer_name
+    return ok(q("SELECT s.*, i.name AS item_name, i.unit, f.code AS farmer_code, f.name AS farmer_name, f.name_or
       FROM feed_issues s JOIN feed_items i ON i.id=s.item_id JOIN farmers f ON f.id=s.farmer_id
       $where ORDER BY s.date DESC, s.id DESC LIMIT 2000", $params)['rows']);
 });
@@ -621,7 +621,7 @@ foreach ([['/advances', 'advances', ['farmer_id', 'date', 'amount', 'note']],
     route('GET', $path, function () use ($table) {
         current_user();
         [$where, $params] = filters(['farmer_id' => 'x.farmer_id = ?', 'from' => 'x.date >= ?', 'to' => 'x.date <= ?']);
-        return ok(q("SELECT x.*, f.code AS farmer_code, f.name AS farmer_name FROM $table x JOIN farmers f ON f.id=x.farmer_id
+        return ok(q("SELECT x.*, f.code AS farmer_code, f.name AS farmer_name, f.name_or FROM $table x JOIN farmers f ON f.id=x.farmer_id
           $where ORDER BY x.date DESC, x.id DESC LIMIT 2000", $params)['rows']);
     });
     route('POST', $path, function () use ($table, $fields) {
@@ -649,7 +649,7 @@ route('POST', '/bills/generate', function () {
 route('GET', '/bills', function () {
     current_user();
     [$where, $params] = filters(['from' => 'b.period_from = ?', 'to' => 'b.period_to = ?', 'farmer_id' => 'b.farmer_id = ?']);
-    return ok(q("SELECT b.*, f.code AS farmer_code, f.name AS farmer_name, f.village, f.phone, f.bank_account, f.ifsc, f.upi,
+    return ok(q("SELECT b.*, f.code AS farmer_code, f.name AS farmer_name, f.name_or, f.village, f.phone, f.bank_account, f.ifsc, f.upi,
         COALESCE((SELECT sum(amount) FROM payments p WHERE p.bill_id=b.id),0) AS paid_against
       FROM bills b JOIN farmers f ON f.id=b.farmer_id $where ORDER BY b.period_to DESC, f.code LIMIT 3000", $params)['rows']);
 });
@@ -788,7 +788,8 @@ route('GET', '/reports/daily', function () {
     $d = $_GET['date'] ?? today();
     $params = [$d]; $extra = '';
     if (!empty($_GET['shift'])) { $params[] = $_GET['shift']; $extra = ' AND c.shift=$2'; }
-    $rows = q("SELECT f.code, f.name, c.shift, c.milk_type, c.qty, c.fat, c.snf, c.rate, c.amount
+    $nameOr = ($_GET['format'] ?? '') === 'csv' ? '' : 'f.name_or,'; // the Excel file keeps its columns
+    $rows = q("SELECT f.code, f.name, $nameOr c.shift, c.milk_type, c.qty, c.fat, c.snf, c.rate, c.amount
       FROM collections c JOIN farmers f ON f.id=c.farmer_id WHERE c.date=$1 $extra ORDER BY c.shift DESC, f.code", $params)['rows'];
     return csv_or_json("milk-$d", $rows);
 });
@@ -796,7 +797,8 @@ route('GET', '/reports/daily', function () {
 route('GET', '/reports/farmers', function () {
     current_user();
     need($_GET, ['from', 'to']);
-    $rows = q('SELECT f.code, f.name, f.village,
+    $nameOr = ($_GET['format'] ?? '') === 'csv' ? '' : 'f.name_or,';
+    $rows = q('SELECT f.code, f.name, ' . $nameOr . ' f.village,
         COALESCE(c.days,0) AS days, COALESCE(c.qty,0) AS qty, c.avg_fat, c.avg_snf, COALESCE(c.amount,0) AS milk_amount,
         COALESCE(fi.amount,0) AS feed_amount, COALESCE(a.amount,0) AS advance_amount, COALESCE(p.amount,0) AS paid
       FROM farmers f
@@ -821,7 +823,7 @@ route('GET', '/reports/period', function () {
     for (; $d <= $last && count($dates) < 31; $d += 86400) $dates[] = gmdate('Y-m-d', $d);
     if (!$dates) throw new HttpError(400, 'Choose a period of 1 to 31 days');
     $end = end($dates);
-    $rows = q('SELECT f.id AS farmer_id, f.code, f.name, f.village, f.account_holder, f.bank_name, f.bank_account, f.ifsc,
+    $rows = q('SELECT f.id AS farmer_id, f.code, f.name, f.name_or, f.village, f.account_holder, f.bank_name, f.bank_account, f.ifsc,
         COALESCE(c.qty,0) AS qty, c.avg_fat, c.avg_snf, COALESCE(c.amount,0) AS milk_amount,
         COALESCE(fi.amount,0) AS feed_amount, COALESCE(a.amount,0) AS advance_amount
       FROM farmers f

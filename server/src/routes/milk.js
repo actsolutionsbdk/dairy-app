@@ -127,7 +127,7 @@ milk.get('/collections', async (req, res) => {
   if (req.query.shift) add('c.shift = ?', req.query.shift);
   if (req.query.farmer_id) add('c.farmer_id = ?', req.query.farmer_id);
   const { rows } = await q(
-    `SELECT c.*, f.code AS farmer_code, f.name AS farmer_name, k.name AS can_name FROM collections c JOIN farmers f ON f.id=c.farmer_id LEFT JOIN cans k ON k.id=c.can_id
+    `SELECT c.*, f.code AS farmer_code, f.name AS farmer_name, f.name_or, k.name AS can_name FROM collections c JOIN farmers f ON f.id=c.farmer_id LEFT JOIN cans k ON k.id=c.can_id
      ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY c.date DESC, c.shift, c.created_at DESC LIMIT 5000`,
     params
   );

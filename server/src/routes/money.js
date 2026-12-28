@@ -38,7 +38,7 @@ money.get('/feed/issues', async (req, res) => {
   if (req.query.from) add('s.date >= ?', req.query.from);
   if (req.query.to) add('s.date <= ?', req.query.to);
   const { rows } = await q(
-    `SELECT s.*, i.name AS item_name, i.unit, f.code AS farmer_code, f.name AS farmer_name
+    `SELECT s.*, i.name AS item_name, i.unit, f.code AS farmer_code, f.name AS farmer_name, f.name_or
      FROM feed_issues s JOIN feed_items i ON i.id=s.item_id JOIN farmers f ON f.id=s.farmer_id
      ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY s.date DESC, s.id DESC LIMIT 2000`, params);
   res.json(rows);
@@ -58,7 +58,7 @@ money.post('/feed/issues', async (req, res) => {
 money.delete('/feed/issues/:id', ownerOnly, async (req, res) => res.json(await remove('feed_issues', req.params.id)));
 
 // ---------- Advances & payments ----------
-const join = (t) => `SELECT x.*, f.code AS farmer_code, f.name AS farmer_name FROM ${t} x JOIN farmers f ON f.id=x.farmer_id`;
+const join = (t) => `SELECT x.*, f.code AS farmer_code, f.name AS farmer_name, f.name_or FROM ${t} x JOIN farmers f ON f.id=x.farmer_id`;
 for (const [path, table, fields] of [
   ['/advances', 'advances', ['farmer_id', 'date', 'amount', 'note']],
   ['/payments', 'payments', ['farmer_id', 'date', 'amount', 'mode', 'reference', 'bill_id']],
@@ -101,7 +101,7 @@ money.get('/bills', async (req, res) => {
   if (req.query.to) { params.push(req.query.to); where.push(`b.period_to = $${params.length}`); }
   if (req.query.farmer_id) { params.push(req.query.farmer_id); where.push(`b.farmer_id = $${params.length}`); }
   const { rows } = await q(
-    `SELECT b.*, f.code AS farmer_code, f.name AS farmer_name, f.village, f.phone, f.bank_account, f.ifsc, f.upi,
+    `SELECT b.*, f.code AS farmer_code, f.name AS farmer_name, f.name_or, f.village, f.phone, f.bank_account, f.ifsc, f.upi,
        COALESCE((SELECT sum(amount) FROM payments p WHERE p.bill_id=b.id),0) AS paid_against
      FROM bills b JOIN farmers f ON f.id=b.farmer_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
      ORDER BY b.period_to DESC, f.code LIMIT 3000`, params);

@@ -62,7 +62,7 @@ export function PhotoEditor({ farmer, onChange }) {
         <button onClick={() => pick.current.click()} disabled={busy}>🖼 {t('Choose photo')}</button>
         {farmer.photo_v && <button className="link danger" onClick={remove} disabled={busy}>{t('Remove photo')}</button>}
         {busy && <span className="muted">…</span>}
-        {err && <span className="danger">{err}</span>}
+        {err && <span className="danger">{t(err)}</span>}
       </div>
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={upload} />
       <input ref={pick} type="file" accept="image/*" hidden onChange={upload} />

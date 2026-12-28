@@ -108,7 +108,7 @@ export async function migrate({ createAdmin = true } = {}) {
   const sql = fs.readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
   await currentPool().query(sql);
   // Upgrades for databases made by older versions.
-  for (const [col, type] of [['bank_name', 'VARCHAR(60)'], ['aadhaar', 'VARCHAR(20)'], ['address', 'VARCHAR(255)'], ['category', 'VARCHAR(10)'], ['account_holder', 'VARCHAR(100)'], ['bank_branch', 'VARCHAR(60)']]) {
+  for (const [col, type] of [['bank_name', 'VARCHAR(60)'], ['aadhaar', 'VARCHAR(20)'], ['address', 'VARCHAR(255)'], ['category', 'VARCHAR(10)'], ['account_holder', 'VARCHAR(100)'], ['bank_branch', 'VARCHAR(60)'], ['name_or', 'VARCHAR(100) CHARACTER SET utf8mb4']]) {
     const { rows } = await q(`SHOW COLUMNS FROM farmers LIKE '${col}'`);
     if (!rows.length) await q(`ALTER TABLE farmers ADD COLUMN ${col} ${type}`);
   }

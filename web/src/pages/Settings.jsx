@@ -24,9 +24,9 @@ export default function Settings({ isOwner }) {
             <Field label={t('Address')}><Input value={s.centre_address} onChange={(v) => setS({ ...s, centre_address: v })} /></Field>
             <Field label={t('Phone')}><Input value={s.centre_phone} onChange={(v) => setS({ ...s, centre_phone: v })} /></Field>
             <Field label={`${t('Payment cycle')} (${t('days')})`}>
-              <Select value={String(s.payment_cycle_days)} onChange={(v) => setS({ ...s, payment_cycle_days: +v })} options={[['7', '7 (weekly)'], ['10', '10'], ['15', '15'], ['30', '30 (monthly)']]} />
+              <Select value={String(s.payment_cycle_days)} onChange={(v) => setS({ ...s, payment_cycle_days: +v })} options={[['7', `7 (${t('weekly')})`], ['10', '10'], ['15', '15'], ['30', `30 (${t('monthly')})`]]} />
             </Field>
-            <Field label={`Default ${t('SNF')}`}><Input value={s.default_snf} onChange={(v) => setS({ ...s, default_snf: v })} inputMode="decimal" /></Field>
+            <Field label={t('Default SNF')}><Input value={s.default_snf} onChange={(v) => setS({ ...s, default_snf: v })} inputMode="decimal" /></Field>
             <div className="wide"><Msg msg={a.msg} /><button className="primary">{t('Save')}</button></div>
           </form>
         </Card>
@@ -40,7 +40,7 @@ export default function Settings({ isOwner }) {
               <button className="link" onClick={() => b.run(async () => { await put(`/users/${r.id}`, { active: !r.active }); reloadUsers(); })}>{r.active ? '✓' : '✕'}</button>
             ) },
             { key: 'pw', label: '', render: (r) => (
-              <button className="link" onClick={() => { const p = prompt(`New password for ${r.username}`); if (p) b.run(() => put(`/users/${r.id}`, { password: p }), t('Saved')); }}>{t('Change password')}</button>
+              <button className="link" onClick={() => { const p = prompt(t('New password for {name}', { name: r.username })); if (p) b.run(() => put(`/users/${r.id}`, { password: p }), t('Saved')); }}>{t('Change password')}</button>
             ) },
           ]} />
           <form className="form-grid" onSubmit={(e) => { e.preventDefault(); b.run(async () => { await post('/users', nu); setNu({ role: 'staff' }); reloadUsers(); }, t('Saved')); }}>
@@ -54,8 +54,8 @@ export default function Settings({ isOwner }) {
       )}
       <Card title={t('Change password')}>
         <form className="form-grid" onSubmit={(e) => { e.preventDefault(); c.run(async () => { await post('/me/password', pw); setPw({}); }, t('Saved')); }}>
-          <Field label="Old password"><Input type="password" value={pw.old_password} onChange={(v) => setPw({ ...pw, old_password: v })} required /></Field>
-          <Field label="New password"><Input type="password" value={pw.new_password} onChange={(v) => setPw({ ...pw, new_password: v })} required minLength={6} /></Field>
+          <Field label={t('Old password')}><Input type="password" value={pw.old_password} onChange={(v) => setPw({ ...pw, old_password: v })} required /></Field>
+          <Field label={t('New password')}><Input type="password" value={pw.new_password} onChange={(v) => setPw({ ...pw, new_password: v })} required minLength={6} /></Field>
           <div className="wide"><Msg msg={c.msg} /><button className="primary">{t('Save')}</button></div>
         </form>
       </Card>

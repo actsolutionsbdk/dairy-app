@@ -11,6 +11,7 @@ const range = (a, b, step) => {
 };
 
 function MatrixEditor({ entries, setEntries }) {
+  const { t } = useT();
   const fats = [...new Set(entries.map((e) => e.fat))].sort((a, b) => a - b);
   const snfs = [...new Set(entries.map((e) => e.snf))].sort((a, b) => a - b);
   const [g, setG] = useState({ fatFrom: 3.0, fatTo: 6.0, fatStep: 0.1, snfFrom: 7.5, snfTo: 9.0, snfStep: 0.1 });
@@ -41,22 +42,22 @@ function MatrixEditor({ entries, setEntries }) {
   return (
     <div className="wide">
       <div className="row">
-        {['fatFrom', 'fatTo', 'fatStep', 'snfFrom', 'snfTo', 'snfStep'].map((k) => (
-          <Field key={k} label={k.replace('From', ' from').replace('To', ' to').replace('Step', ' step').toUpperCase()}>
+        {[['fatFrom', 'Fat', 'From'], ['fatTo', 'Fat', 'To'], ['fatStep', 'Fat', 'Step'], ['snfFrom', 'SNF', 'From'], ['snfTo', 'SNF', 'To'], ['snfStep', 'SNF', 'Step']].map(([k, what, end]) => (
+          <Field key={k} label={`${t(what)}: ${t(end)}`}>
             <Input value={g[k]} onChange={(v) => setG({ ...g, [k]: v })} inputMode="decimal" style={{ width: 70 }} />
           </Field>
         ))}
-        <button type="button" onClick={generate}>Make table</button>
+        <button type="button" onClick={generate}>{t('Make table')}</button>
       </div>
       <details>
-        <summary>Paste from Excel</summary>
+        <summary>{t('Paste from Excel')}</summary>
         <textarea rows={5} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'Fat\\SNF\t8.0\t8.1\t8.2\n3.5\t30\t30.5\t31'} />
-        <button type="button" onClick={applyPaste}>Use pasted table</button>
+        <button type="button" onClick={applyPaste}>{t('Use pasted table')}</button>
       </details>
       {fats.length > 0 && (
         <div className="table-wrap matrix">
           <table>
-            <thead><tr><th>Fat \ SNF</th>{snfs.map((s) => <th key={s}>{s.toFixed(1)}</th>)}</tr></thead>
+            <thead><tr><th>{t('Fat')} \ {t('SNF')}</th>{snfs.map((s) => <th key={s}>{s.toFixed(1)}</th>)}</tr></thead>
             <tbody>
               {fats.map((f) => (
                 <tr key={f}><th>{f.toFixed(1)}</th>
@@ -94,10 +95,10 @@ function ChartForm({ chart, onDone }) {
       <Field label={t('Method')}><Select value={c.method} onChange={set('method')} options={[['formula', t('Formula')], ['matrix', t('Fat × SNF table')]]} /></Field>
       {c.method === 'formula' ? (
         <>
-          <Field label="₹ per 1 fat point"><Input value={c.fat_rate} onChange={set('fat_rate')} inputMode="decimal" required /></Field>
-          <Field label="₹ per 1 SNF point"><Input value={c.snf_rate} onChange={set('snf_rate')} inputMode="decimal" /></Field>
-          <Field label="Fixed ₹ added"><Input value={c.base_rate} onChange={set('base_rate')} inputMode="decimal" /></Field>
-          <p className="muted wide">Rate per litre = fat × ₹{c.fat_rate || 0} + SNF × ₹{c.snf_rate || 0} + ₹{c.base_rate || 0}. Example fat 4.5, SNF 8.5 → ₹{(4.5 * (+c.fat_rate || 0) + 8.5 * (+c.snf_rate || 0) + (+c.base_rate || 0)).toFixed(2)}</p>
+          <Field label={t('₹ per 1 fat point')}><Input value={c.fat_rate} onChange={set('fat_rate')} inputMode="decimal" required /></Field>
+          <Field label={t('₹ per 1 SNF point')}><Input value={c.snf_rate} onChange={set('snf_rate')} inputMode="decimal" /></Field>
+          <Field label={t('Fixed ₹ added')}><Input value={c.base_rate} onChange={set('base_rate')} inputMode="decimal" /></Field>
+          <p className="muted wide">{t('Rate per litre = fat × ₹{f} + SNF × ₹{s} + ₹{b}. Example fat 4.5, SNF 8.5', { f: c.fat_rate || 0, s: c.snf_rate || 0, b: c.base_rate || 0 })} → ₹{(4.5 * (+c.fat_rate || 0) + 8.5 * (+c.snf_rate || 0) + (+c.base_rate || 0)).toFixed(2)}</p>
         </>
       ) : (
         <MatrixEditor entries={c.entries || []} setEntries={set('entries')} />
@@ -120,7 +121,7 @@ function Calculator() {
       <Input placeholder={t('Fat')} value={v.fat} onChange={(x) => setV({ ...v, fat: x })} inputMode="decimal" style={{ width: 80 }} />
       <Input placeholder={t('SNF')} value={v.snf} onChange={(x) => setV({ ...v, snf: x })} inputMode="decimal" style={{ width: 80 }} />
       <button onClick={calc}>{t('Rate')}?</button>
-      {r && <b>{r.error || (r.rate == null ? 'No chart' : `₹${r.rate} / L (${r.chart?.name})`)}</b>}
+      {r && <b>{t(r.error) || (r.rate == null ? t('No chart') : `₹${r.rate} / L (${r.chart?.name})`)}</b>}
     </div>
   );
 }
@@ -133,16 +134,16 @@ export default function RateCharts({ isOwner }) {
   return (
     <>
       <Card title={t('Rate chart')} actions={isOwner && <button className="primary" onClick={() => setEditing({})}>+ {t('Add rate chart')}</button>}>
-        <p className="muted">The newest chart whose date has started is used for each milk type.</p>
+        <p className="muted">{t('The newest chart whose date has started is used for each milk type.')}</p>
         <Table rows={rows} onRow={open} cols={[
           { key: 'name', label: t('Name') },
           { key: 'milk_type', label: t('Milk type'), render: (r) => t(r.milk_type === 'cow' ? 'Cow' : 'Buffalo') },
           { key: 'effective_from', label: t('Effective from'), render: (r) => fmtDate(r.effective_from) },
-          { key: 'method', label: t('Method'), render: (r) => (r.method === 'formula' ? `fat×${r.fat_rate} + SNF×${r.snf_rate || 0} + ${r.base_rate || 0}` : `${r.entry_count} rates`) },
+          { key: 'method', label: t('Method'), render: (r) => (r.method === 'formula' ? `${t('Fat')}×${r.fat_rate} + ${t('SNF')}×${r.snf_rate || 0} + ${r.base_rate || 0}` : t('{n} rates', { n: r.entry_count })) },
           isOwner && { key: 'x', label: '', render: (r) => <button className="link danger" onClick={(e) => { e.stopPropagation(); if (confirm(t('Delete') + '?')) del(`/rate-charts/${r.id}`).then(reload); }}>{t('Delete')}</button> },
         ].filter(Boolean)} />
       </Card>
-      <Card title="Rate check"><Calculator /></Card>
+      <Card title={t('Rate check')}><Calculator /></Card>
       {editing && (
         <Modal title={t('Rate chart')} onClose={() => setEditing(null)}>
           <ChartForm chart={editing.id ? editing : null} onDone={() => { setEditing(null); reload(); }} />

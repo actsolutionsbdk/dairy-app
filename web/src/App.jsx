@@ -71,7 +71,7 @@ export default function App() {
   return (
     <div className={'app' + (pathname === '/collection' ? ' wide' : '')}>
       <header className="topbar">
-        <button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu">☰</button>
+        <button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)} aria-label={t('Menu')}>☰</button>
         <strong className="brand">🥛 {t('Dairy Centre')}{farmName && <small className="farm-name">{farmName}</small>}</strong>
         <span className="spacer" />
         <SyncBadge />

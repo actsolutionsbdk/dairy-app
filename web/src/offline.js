@@ -76,7 +76,7 @@ function buildEntry(body, old = {}) {
   const rate = localRate(b.milk_type, b.date, fat, snf);
   if (rate == null) throw new Error('No internet, and the rate chart is not saved on this phone yet. Open the app once with internet.');
   const f = farmerById(b.farmer_id);
-  return { ...b, qty, fat, snf, rate, amount: round2(qty * rate), farmer_code: f?.code, farmer_name: f?.name, phone: f?.phone, _pending: true };
+  return { ...b, qty, fat, snf, rate, amount: round2(qty * rate), farmer_code: f?.code, farmer_name: f?.name, name_or: f?.name_or, phone: f?.phone, _pending: true };
 }
 
 // A write that failed because there is no internet. Only milk entries can wait for sync.

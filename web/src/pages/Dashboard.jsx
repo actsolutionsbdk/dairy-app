@@ -2,14 +2,16 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useT } from '../i18n.jsx';
 import { Card, Table, useLoad } from '../ui.jsx';
 import { rs, num, fmtDate } from '../util.js';
+import { KIND_NAME } from './Cattle.jsx';
 
 // Tap a day's bar to open that day's milk entries (Reports > Daily sheet).
 function Bars({ data }) {
+  const { t } = useT();
   const nav = useNavigate();
   if (!data?.length) return null;
   const max = Math.max(...data.map((d) => d.qty), 1);
   return (
-    <div className="bars" role="img" aria-label="Milk collected per day">
+    <div className="bars" role="img" aria-label={t('Milk collected')}>
       {data.map((d) => (
         <button key={d.date} type="button" className="bar" title={`${fmtDate(d.date)}: ${num(d.qty)} L`}
           aria-label={`${fmtDate(d.date)}: ${num(d.qty)} L`} onClick={() => nav(`/reports?kind=daily&date=${d.date}`)}>
@@ -59,7 +61,7 @@ export default function Dashboard() {
         <Card title={t('Cattle reminders')} actions={<Link to="/cattle">{t('More')} →</Link>}>
           <Table rows={rem} cols={[
             { key: 'tag', label: t('Tag'), render: (r) => <Link to={`/cattle/${r.cattle_id}`}>{r.tag} {r.cattle_name || ''}</Link> },
-            { key: 'kind', label: t('Details') },
+            { key: 'kind', label: t('Details'), render: (r) => t(KIND_NAME[r.kind]) },
             { key: 'next_due', label: t('Next due'), render: (r) => fmtDate(r.next_due) },
           ]} />
         </Card>

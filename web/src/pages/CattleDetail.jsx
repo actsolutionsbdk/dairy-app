@@ -4,7 +4,7 @@ import { post, del } from '../api.js';
 import { useT } from '../i18n.jsx';
 import { Card, Field, Input, Select, Msg, Modal, Table, useAction, useLoad } from '../ui.jsx';
 import { rs, fmtDate, today } from '../util.js';
-import { CattleForm, KINDS } from './Cattle.jsx';
+import { CattleForm, KINDS, KIND_NAME } from './Cattle.jsx';
 
 export default function CattleDetail() {
   const { t } = useT();
@@ -16,7 +16,6 @@ export default function CattleDetail() {
   const [ev, setEv] = useState({ date: today(), kind: 'vaccination' });
   const { msg, busy, run } = useAction();
   if (!a) return <p className="muted">…</p>;
-  const kindName = Object.fromEntries(KINDS);
   const addEvent = (e) => {
     e.preventDefault();
     run(async () => { await post(`/cattle/${id}/events`, ev); setEv({ date: today(), kind: ev.kind }); reload(); }, t('Saved'));
@@ -29,10 +28,10 @@ export default function CattleDetail() {
     <>
       <Card title={`${a.tag} ${a.name || ''}`} actions={<><button onClick={() => setEditing(true)}>{t('Edit')}</button><button className="danger" onClick={remove}>{t('Delete')}</button></>}>
         <div className="tiles">
-          <div className="tile"><span>{t('Status')}</span><b>{a.status}</b></div>
+          <div className="tile"><span>{t('Status')}</span><b>{t(a.status)}</b></div>
           <div className="tile"><span>{t('Breed')}</span><b>{t(a.species === 'cow' ? 'Cow' : 'Buffalo')} {a.breed || ''}</b></div>
-          <div className="tile"><span>Born</span><b>{fmtDate(a.dob) || '—'}</b></div>
-          <div className="tile"><span>Mother / calves</span><b>{mother ? <Link to={`/cattle/${mother.id}`}>{mother.tag}</Link> : '—'} / {calves.map((c) => <Link key={c.id} to={`/cattle/${c.id}`}>{c.tag} </Link>)}</b></div>
+          <div className="tile"><span>{t('Born')}</span><b>{fmtDate(a.dob) || '—'}</b></div>
+          <div className="tile"><span>{t('Mother / calves')}</span><b>{mother ? <Link to={`/cattle/${mother.id}`}>{mother.tag}</Link> : '—'} / {calves.map((c) => <Link key={c.id} to={`/cattle/${c.id}`}>{c.tag} </Link>)}</b></div>
         </div>
         {a.notes && <p>{a.notes}</p>}
         <p className="muted"><Link to="/cattle">← {t('My cattle')}</Link></p>
@@ -46,13 +45,13 @@ export default function CattleDetail() {
           <Field label={t('Cost')}><Input value={ev.cost} onChange={(v) => setEv({ ...ev, cost: v })} inputMode="decimal" /></Field>
           <Field label={t('Next due')}><Input type="date" value={ev.next_due} onChange={(v) => setEv({ ...ev, next_due: v })} /></Field>
           <div className="wide"><Msg msg={msg} /><button className="primary" disabled={busy}>{t('Save')}</button>
-            <span className="muted"> If “Next due” is blank: insemination +21 days, deworming +90, vaccination +180.</span></div>
+            <span className="muted"> {t('If “Next due” is blank: insemination +21 days, deworming +90, vaccination +180.')}</span></div>
         </form>
       </Card>
-      <Card title="History">
+      <Card title={t('History')}>
         <Table rows={a.events} cols={[
           { key: 'date', label: t('Date'), render: (r) => fmtDate(r.date) },
-          { key: 'kind', label: '', render: (r) => t(kindName[r.kind]) },
+          { key: 'kind', label: '', render: (r) => t(KIND_NAME[r.kind]) },
           { key: 'qty', label: t('Litres'), num: true },
           { key: 'details', label: t('Details') },
           { key: 'cost', label: t('Cost'), num: true, render: (r) => (r.cost ? rs(r.cost) : '') },

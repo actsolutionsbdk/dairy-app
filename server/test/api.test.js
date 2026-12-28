@@ -134,6 +134,20 @@ test('farmer import', async () => {
   assert.equal((await call('GET', '/farmers/by-code/102')).data.phone, '9999999999');
 });
 
+test('farmer name in Odia is saved next to the English name', async () => {
+  const f = (await call('GET', '/farmers/by-code/101')).data;
+  assert.equal(f.name_or, null);
+  const r = (await call('POST', '/farmers/import', { farmers: [{ code: 101, name: f.name, name_or: 'ସୁନୀତା' }], update_existing: true })).data;
+  assert.equal(r.updated, 1);
+  const g = (await call('GET', '/farmers/by-code/101')).data;
+  assert.equal(g.name, f.name);
+  assert.equal(g.name_or, 'ସୁନୀତା');
+  assert.equal(g.phone, f.phone);
+  assert.ok((await call('GET', `/farmers?search=${encodeURIComponent('ସୁନୀ')}`)).data.some((x) => x.code === 101));
+  assert.ok('name_or' in (await call('GET', '/reports/farmers?from=2026-12-01&to=2026-12-10')).data[0]);
+  assert.equal((await call('PUT', `/farmers/${f.id}`, { name_or: '' })).data.name_or, null);
+});
+
 test('farmer category and bank details', async () => {
   const f = (await call('GET', '/farmers/by-code/101')).data;
   assert.equal(f.category, 'OBC');
