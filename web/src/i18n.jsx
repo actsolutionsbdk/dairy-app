@@ -82,8 +82,9 @@ export function I18nProvider({ children }) {
   const setLang = (l) => { localStorage.setItem('dairy.lang', l); setLangState(l); };
   const t = (s, vars) => lookup(lang, s, vars);
   const who = (r) => nameIn(lang, r);
+  const digits = (n) => (lang === 'or' ? odiaDigits(n) : n);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  return <Ctx.Provider value={{ t, who, digits: (n) => n, lang, setLang }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ t, who, digits, lang, setLang }}>{children}</Ctx.Provider>;
 }
 
 // Shows everything inside it in Odia, whatever language is chosen on the device. A farmer without a saved Odia name

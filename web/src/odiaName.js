@@ -497,4 +497,6 @@ export function odiaName(name) {
 
 // Any short text in Odia, such as a village, "C1" or "Sample Dairy 2": words by sound, and numbers in Odia digits.
 export const odiaDigits = (v) => String(v ?? '').replace(/[0-9]/g, (d) => '୦୧୨୩୪୫୬୭୮୯'[d]);
+// Back to 0-9, for what is searched and saved.
+export const plainDigits = (v) => String(v ?? '').replace(/[୦-୯]/g, (d) => '୦୧୨୩୪୫୬୭୮୯'.indexOf(d));
 export const odiaText = (v) => odiaDigits(String(v ?? '').replace(/[a-z]+/gi, (w) => odiaName(w)));

@@ -1,7 +1,8 @@
 import canImg from './assets/milk-can.jpg';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { get, getSession } from './api.js';
 import { useT } from './i18n.jsx';
+import { plainDigits } from './odiaName.js';
 
 // Load data from the API and reload on demand.
 export function useLoad(path, deps = []) {
@@ -28,6 +29,25 @@ export function Field({ label, children, wide, className = '' }) {
 
 export function Input({ value, onChange, ...p }) {
   return <input {...p} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
+}
+
+// A box that shows Odia digits when Odia is chosen. It takes 0-9 or ୦-୯ from the keyboard and always gives back 0-9.
+export function DigitInput({ value, onChange, ...p }) {
+  const { digits } = useT();
+  const [typed, setTyped] = useState(null); // { el, caret, raw }: raw while a phone keyboard is still composing the text
+  useLayoutEffect(() => {
+    // Changing the digits moves the cursor to the end, so put it back where the person was typing.
+    if (typed && typed.raw == null && document.activeElement === typed.el) typed.el.setSelectionRange(typed.caret, typed.caret);
+  }, [typed]);
+  return (
+    <input {...p} value={typed?.raw ?? String(digits(value ?? ''))}
+      onChange={(e) => {
+        const el = e.target;
+        setTyped({ el, caret: el.selectionStart, raw: e.nativeEvent.isComposing ? el.value : null });
+        onChange(plainDigits(el.value));
+      }}
+      onCompositionEnd={(e) => setTyped({ el: e.target, caret: e.target.selectionStart, raw: null })} />
+  );
 }
 
 export function Select({ value, onChange, options, ...p }) {
